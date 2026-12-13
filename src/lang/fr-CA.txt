@@ -1,0 +1,6 @@
+# Français (Canada): only what differs from fr.txt
+menu.view = Affichage
+item.esc_to_exit = Échap pour quitter
+help.title = Touches et souris
+browser.hint = Simple clic pour les dossiers • Double clic pour ouvrir les fichiers
+msg.wez_wrote = ~/.wezterm.lua écrit pour afficher la pluie : redémarrez WezTerm

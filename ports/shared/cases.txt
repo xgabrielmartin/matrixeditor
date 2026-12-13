@@ -1,0 +1,70 @@
+# Test cases for every port. Format: see SPEC.md, section 7.
+# Each frame is advance(1/24, speed); at each snap frame the port paints and
+# applies the line rule to the lines below.
+
+case rain_green
+kind rain
+size 24 10
+seed 7
+intensity 10
+speed 10
+color 00ff00
+base 101c14
+tab 4
+snap 40 120 240
+lines
+fn main() {
+    let x = 1;  
+
+	println!("hi");
+        
+}
+end
+
+case rain_rainbow
+kind rain
+size 30 8
+seed 42
+intensity 6
+speed 10
+color rainbow
+base 000000
+tab 4
+snap 200 201
+lines
+end
+
+case rain_faint_slow
+kind rain
+size 20 6
+seed 3
+intensity 2
+speed 7
+color 9f3044
+base 1e1e1e
+tab 8
+snap 150
+lines
+   x
+end
+
+case rain_line_rule
+kind rain
+size 30 9
+seed 11
+intensity 9
+speed 9
+color 3b7bff
+base 202020
+tab 4
+snap 160
+lines
+	if x {
+  日本語  
+    
+a
+  a b  
+x		y
+								far right past the screen edge
+ﾀ end
+end

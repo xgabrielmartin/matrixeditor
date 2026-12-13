@@ -1,0 +1,9 @@
+# Español (Latinoamérica): only what differs from es.txt
+cli.usage = uso: me [ARCHIVO]\n\nMatrix Editor, un editor de texto para la terminal. Presiona F1 adentro para ver las teclas.
+item.icon_view = Íconos
+help.title = Teclas y mouse
+help.mouse = Mouse
+help.gutter_desc = haz clic o arrastra para seleccionar líneas completas
+browser.icons = Íconos
+browser.binary = {name} parece un archivo binario; ábrelo otra vez para editarlo de todas formas
+msg.wez_font = La lluvia necesita la fuente '{font}' en tu configuración de WezTerm (consulta el README)

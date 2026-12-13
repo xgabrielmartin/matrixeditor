@@ -1,0 +1,4 @@
+# English (UK): only what differs from en.txt
+head.rain_color = [ Rain Colour ]
+item.edit_theme = Edit Theme Colours…
+editor.title = Theme Colours · {name}

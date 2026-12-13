@@ -1,0 +1,39 @@
+{
+  "name": "digital-rain-background",
+  "displayName": "Digital Rain Background",
+  "description": "Falling katakana rain (green, any colour, or Rainbow Rain) behind your code, kept clear of the text.",
+  "version": "1.0.0",
+  "publisher": "helsing",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Themes", "Other"],
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "digitalRain.install", "title": "Digital Rain: Install into VS Code" },
+      { "command": "digitalRain.remove", "title": "Digital Rain: Remove from VS Code" }
+    ],
+    "configuration": {
+      "title": "Digital Rain",
+      "properties": {
+        "digitalRain.color": {
+          "type": "string", "default": "off", "pattern": "^(on|off|rainbow|#?[0-9a-fA-F]{6})$",
+          "description": "on (green), rainbow (Rainbow Rain), any #RRGGBB colour, or off."
+        },
+        "digitalRain.speed": {
+          "type": "integer", "minimum": 1, "maximum": 10, "default": 3,
+          "description": "Rain speed, 1 to 10."
+        },
+        "digitalRain.intensity": {
+          "type": "integer", "minimum": 1, "maximum": 10, "default": 10,
+          "description": "Rain strength, 1 to 10."
+        },
+        "digitalRain.background": {
+          "type": "string", "default": "", "pattern": "^(#?[0-9a-fA-F]{6})?$",
+          "description": "A colour (#RRGGBB) for the trails to fade into. Empty: the theme's editor background."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+# 繁體中文（香港）: only what differs from zh-Hant.txt
+cli.usage = 用法: me [檔案]\n\nMatrix Editor，終端機文字編輯器。在編輯器中按 F1 查看按鍵。
+item.cut = 剪下
+item.copy = 複製
+item.select_all = 全部選取
+help.clipboard = 剪下、複製、貼上 (未選取時為整行)
+msg.copied = 已複製
+msg.copied_line = 已複製此行
+browser.folder = 資料夾
+browser.hint = 按一下打開資料夾 • 按兩下打開檔案
+browser.no_permission = 沒有打開此資料夾的權限
+browser.cant_open = 無法打開此資料夾：{e}
+item.digital_rain = 數碼雨
+msg.bg_rain = 數碼雨
+help.rain = 打開或關閉數碼雨
+msg.wez_font = 數碼雨需要在 WezTerm 設定中使用字型 '{font}' (見 README)
+msg.wez_wrote = 已寫入 ~/.wezterm.lua 以顯示數碼雨：請重新啟動 WezTerm
