@@ -105,6 +105,16 @@ end
 Then `brew install xgabrielmartin/tap/matrixeditor`; the command is `me`. Get the checksum with
 `curl -sL <url> | shasum -a 256` after tagging the release.
 
+## Getting started
+
+Run `me` in a terminal for an empty file, or `me notes.txt` to open a file (or start a new one).
+
+- Type to write; move with the arrow keys or the mouse.
+- Ctrl+S saves, Ctrl+O opens another file, Ctrl+Q quits (it asks first if there are unsaved changes).
+- Click the menu bar at the top, or press F2, to reach everything else.
+- Ctrl+T picks a theme. F5 turns the digital rain on or off, F6 and F7 make it fainter or brighter, and Background › Rain Color picks its colour.
+- F1 shows every key and mouse action inside the editor; the full list is under [Keys](#keys) below.
+
 ## Use the Digital Rain background in your editor
 
 The Digital Rain background is also ported to other editors. Each port is written in the language its editor is written in or scripted with, so it fits in natively, with no dependencies beyond that language's standard library.
