@@ -1,6 +1,10 @@
 <h1 align="center">Matrix Editor</h1>
 
-![Matrix Editor with digital rain behind it](matrixeditor.png)
+![Matrix Editor with digital rain behind it](digitalrain.gif)
+
+![Matrix Editor with Rainbow Rain behind it](rainbowrain.gif)
+
+<p align="center"><em>Rainbow Rain: every stream keeps its own colour.</em></p>
 
 A mature intuitive terminal text editor built with [rust](https://rustup.rs/) + [ratatui](https://ratatui.rs/) that aims to be somewhere between nano and vim, full mouse support, menus, a digital rain background and 900 themes.
 Everything works with the mouse or the keyboard alone.
