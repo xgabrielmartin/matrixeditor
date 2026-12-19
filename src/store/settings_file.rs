@@ -43,9 +43,9 @@ pub(crate) fn parse(text: &str, mut s: Settings) -> Settings {
                 for kind in Kind::all().skip(1) {
                     let slot = &mut s.levels[kind.index()];
                     if k == format!("{}_intensity", kind.key()) {
-                        slot.0 = level().unwrap_or(slot.0);
+                        slot.intensity = level().unwrap_or(slot.intensity);
                     } else if k == format!("{}_speed", kind.key()) {
-                        slot.1 = level().unwrap_or(slot.1);
+                        slot.speed = level().unwrap_or(slot.speed);
                     }
                 }
             }
@@ -60,7 +60,7 @@ pub(crate) fn render(s: &Settings) -> String {
         s.background.key(),
         Kind::all()
             .skip(1)
-            .map(|k| format!("{0}_intensity={1}\n{0}_speed={2}\n", k.key(), s.levels[k.index()].0, s.levels[k.index()].1))
+            .map(|k| format!("{0}_intensity={1}\n{0}_speed={2}\n", k.key(), s.levels[k.index()].intensity, s.levels[k.index()].speed))
             .collect::<String>(),
         match s.rain_color {
             RAIN_DEFAULT => "default".to_string(),
