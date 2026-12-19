@@ -90,7 +90,7 @@ fn build(tag: &str) -> Table {
     Table { words }
 }
 
-pub fn init(setting: Option<&str>) {
+pub(crate) fn init(setting: Option<&str>) {
     let tag = setting.filter(|s| !s.eq_ignore_ascii_case("auto")).and_then(supported).or_else(detect).unwrap_or("en");
     let _ = TABLE.set(build(tag));
 }
@@ -99,11 +99,11 @@ fn table() -> &'static Table {
     TABLE.get_or_init(|| build("en"))
 }
 
-pub fn tr(key: &'static str) -> &'static str {
+pub(crate) fn tr(key: &'static str) -> &'static str {
     table().words.get(key).copied().unwrap_or(key)
 }
 
-pub fn trf(key: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+pub(crate) fn trf(key: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
     let mut s = tr(key).to_string();
     for (name, value) in args {
         s = s.replace(&format!("{{{name}}}"), &value.to_string());
@@ -111,7 +111,7 @@ pub fn trf(key: &'static str, args: &[(&str, &dyn std::fmt::Display)]) -> String
     s
 }
 
-pub fn supported(name: &str) -> Option<&'static str> {
+fn supported(name: &str) -> Option<&'static str> {
     let name = name.trim();
     let latin = name.contains("@latin") || name.contains("-Latn") || name.contains("_Latn");
     let name = name.split(['.', '@']).next().unwrap_or("");
@@ -182,7 +182,7 @@ mod os {
         fn CFRelease(t: CFTypeRef);
     }
 
-    pub fn preferred() -> Vec<String> {
+    pub(crate) fn preferred() -> Vec<String> {
         let mut out = Vec::new();
         unsafe {
             let list = CFLocaleCopyPreferredLanguages();
@@ -211,7 +211,7 @@ mod os {
     }
     const MUI_LANGUAGE_NAME: u32 = 0x8;
 
-    pub fn preferred() -> Vec<String> {
+    pub(crate) fn preferred() -> Vec<String> {
         let mut out = Vec::new();
         unsafe {
             let (mut count, mut len) = (0u32, 0u32);
@@ -233,7 +233,7 @@ mod os {
 
 #[cfg(not(any(target_os = "macos", windows)))]
 mod os {
-    pub fn preferred() -> Vec<String> {
+    pub(crate) fn preferred() -> Vec<String> {
         Vec::new()
     }
 }

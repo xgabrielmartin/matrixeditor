@@ -17,23 +17,23 @@ use crate::domain::text::{self, char_len, col_at_display};
 use crate::app::browser::{Browser, SortKey};
 use crate::domain::syntax::Highlight;
 use crate::domain::theme::{Colors, Theme};
-pub use crate::app::theme_ui::{Picker, ThemeEditor};
+pub(crate) use crate::app::theme_ui::{Picker, ThemeEditor};
 use crate::i18n::{tr, trf};
 use crate::platform::{clipboard, wezterm};
 use crate::domain::settings::{CaretShape, FileView, Settings};
 use crate::store::{document, listing, paths, places, settings_file, themes};
 
-pub fn menus() -> [&'static str; 6] {
+pub(crate) fn menus() -> [&'static str; 6] {
     ["menu.file", "menu.edit", "menu.view", "menu.theme", "menu.background", "menu.about"].map(tr)
 }
-pub const ABOUT_MENU: usize = 5;
+pub(crate) const ABOUT_MENU: usize = 5;
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 const MESSAGE_FOR: Duration = Duration::from_secs(4);
 const WHEEL_LINES: usize = 3;
 const SETTLE: Duration = Duration::from_millis(120);
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Action {
+pub(crate) enum Action {
     CutLine,
     ToggleNav,
     Repaint,
@@ -86,14 +86,14 @@ impl Action {
 }
 
 #[derive(Clone, Debug)]
-pub struct MenuItem {
-    pub label: String,
-    pub key: &'static str,
-    pub action: Option<Action>,
-    pub checked: Option<bool>,
-    pub heading: bool,
-    pub meter: Option<Meter>,
-    pub swatches: Option<[u32; background::RAIN_HUES]>,
+pub(crate) struct MenuItem {
+    pub(crate) label: String,
+    pub(crate) key: &'static str,
+    pub(crate) action: Option<Action>,
+    pub(crate) checked: Option<bool>,
+    pub(crate) heading: bool,
+    pub(crate) meter: Option<Meter>,
+    pub(crate) swatches: Option<[u32; background::RAIN_HUES]>,
 }
 
 impl MenuItem {
@@ -118,21 +118,21 @@ impl MenuItem {
     fn swatches(row: [u32; background::RAIN_HUES]) -> MenuItem {
         MenuItem { swatches: Some(row), ..MenuItem::new("", Action::RainColor(row[0])) }
     }
-    pub fn is_sep(&self) -> bool {
+    pub(crate) fn is_sep(&self) -> bool {
         self.action.is_none() && self.label.is_empty()
     }
 }
 
-pub struct OpenMenu {
-    pub index: usize,
-    pub items: Vec<MenuItem>,
-    pub hover: Option<usize>,
-    pub pressed: bool,
-    pub col: usize,
+pub(crate) struct OpenMenu {
+    pub(crate) index: usize,
+    pub(crate) items: Vec<MenuItem>,
+    pub(crate) hover: Option<usize>,
+    pressed: bool,
+    pub(crate) col: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Meter {
+pub(crate) enum Meter {
     Intensity,
     Speed,
     Blink,
@@ -140,15 +140,15 @@ pub enum Meter {
 
 
 const BLINK_HALF_MS: [u64; 10] = [1000, 850, 720, 620, 530, 460, 400, 340, 290, 250];
-pub const DEFAULT_BLINK: u8 = 5;
+const DEFAULT_BLINK: u8 = 5;
 
-pub fn meter_label() -> usize {
+pub(crate) fn meter_label() -> usize {
     use unicode_width::UnicodeWidthStr;
     ["item.speed", "item.intensity"].map(|k| tr(k).width() + 1).into_iter().max().unwrap_or(0).max(11)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Target {
+pub(crate) enum Target {
     MeterCell(Meter, u8),
     RainSwatch(u32),
     StatusLn,
@@ -197,21 +197,21 @@ pub enum Target {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PromptKind {
+pub(crate) enum PromptKind {
     SaveAs,
     Goto,
     RenameTheme,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum After {
+pub(crate) enum After {
     Quit,
     New,
     Open,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mode {
+pub(crate) enum Mode {
     Edit,
     Find,
     Prompt(PromptKind),
@@ -273,85 +273,85 @@ pub(crate) struct LayerKey {
     pub(crate) see_through: bool,
 }
 
-pub struct Layout {
-    pub area: Rect,
-    pub edit: Rect,
-    pub gutter: u16,
-    pub text: Rect,
-    pub bar: Option<u16>,
-    pub status: u16,
+pub(crate) struct Layout {
+    pub(crate) area: Rect,
+    pub(crate) edit: Rect,
+    pub(crate) gutter: u16,
+    pub(crate) text: Rect,
+    pub(crate) bar: Option<u16>,
+    pub(crate) status: u16,
 }
 
-pub struct App {
-    pub doc: Doc,
-    pub hl: Highlight,
-    pub browser: Option<Browser>,
-    pub file_view: FileView,
-    pub show_hidden: bool,
-    pub theme: Theme,
-    pub colors: Colors,
-    pub theme_name: String,
-    pub themes: Vec<Theme>,
-    pub picker: Picker,
-    pub editor: ThemeEditor,
-    pub hl_pending: bool,
-    pub caret: Option<(u16, u16)>,
-    pub status_caret: Option<(u16, u16)>,
-    pub repaint: bool,
-    pub caret_shape: CaretShape,
-    pub nav: bool,
-    pub blink_speed: u8,
-    pub caret_shape_dirty: bool,
-    pub cursor_color_sent: Option<u32>,
-    pub caret_painted: bool,
+pub(crate) struct App {
+    pub(crate) doc: Doc,
+    pub(crate) hl: Highlight,
+    pub(crate) browser: Option<Browser>,
+    pub(crate) file_view: FileView,
+    pub(crate) show_hidden: bool,
+    pub(crate) theme: Theme,
+    pub(crate) colors: Colors,
+    theme_name: String,
+    pub(crate) themes: Vec<Theme>,
+    pub(crate) picker: Picker,
+    pub(crate) editor: ThemeEditor,
+    pub(crate) hl_pending: bool,
+    pub(crate) caret: Option<(u16, u16)>,
+    pub(crate) status_caret: Option<(u16, u16)>,
+    pub(crate) repaint: bool,
+    pub(crate) caret_shape: CaretShape,
+    pub(crate) nav: bool,
+    blink_speed: u8,
+    pub(crate) caret_shape_dirty: bool,
+    pub(crate) cursor_color_sent: Option<u32>,
+    pub(crate) caret_painted: bool,
     last_input: Instant,
     caret_was_on: bool,
     last_scroll: Option<Instant>,
-    pub name_box: Option<NameBox>,
+    pub(crate) name_box: Option<NameBox>,
     name_drag: bool,
-    pub backdrop: Backdrop,
-    pub layer: Vec<background::Cell>,
-    pub layer_key: Option<LayerKey>,
-    pub transparent: bool,
-    pub line_numbers: bool,
-    pub soft_wrap: bool,
-    pub saved_settings: String,
-    pub language: String,
-    pub mode: Mode,
-    pub menu: Option<OpenMenu>,
-    pub input: Input,
-    pub find: Input,
-    pub replacing: bool,
-    pub replace: Input,
-    pub replace_focus: bool,
-    pub find_case: bool,
-    pub find_count: Option<usize>,
+    pub(crate) backdrop: Backdrop,
+    pub(crate) layer: Vec<background::Cell>,
+    pub(crate) layer_key: Option<LayerKey>,
+    pub(crate) transparent: bool,
+    pub(crate) line_numbers: bool,
+    pub(crate) soft_wrap: bool,
+    saved_settings: String,
+    pub(crate) language: String,
+    pub(crate) mode: Mode,
+    pub(crate) menu: Option<OpenMenu>,
+    pub(crate) input: Input,
+    pub(crate) find: Input,
+    pub(crate) replacing: bool,
+    pub(crate) replace: Input,
+    pub(crate) replace_focus: bool,
+    pub(crate) find_case: bool,
+    pub(crate) find_count: Option<usize>,
     find_origin: Pos,
-    pub message: Option<Message>,
-    pub hits: Vec<(Rect, Target)>,
-    pub hover: Option<Target>,
+    pub(crate) message: Option<Message>,
+    pub(crate) hits: Vec<(Rect, Target)>,
+    pub(crate) hover: Option<Target>,
     drag: Option<Drag>,
     meter_drag: Option<MeterDrag>,
     mouse: (u16, u16),
     last_click: Option<Click>,
-    pub scroll_y: usize,
-    pub scroll_sub: usize,
-    pub scroll_x: usize,
-    pub widest: Option<usize>,
-    pub follow: bool,
-    pub center: bool,
-    pub layout: Layout,
-    pub last_frame: Instant,
-    pub quit: bool,
-    pub clipboard: String,
-    pub cut_buffer: String,
+    pub(crate) scroll_y: usize,
+    pub(crate) scroll_sub: usize,
+    pub(crate) scroll_x: usize,
+    pub(crate) widest: Option<usize>,
+    pub(crate) follow: bool,
+    pub(crate) center: bool,
+    pub(crate) layout: Layout,
+    last_frame: Instant,
+    pub(crate) quit: bool,
+    pub(crate) clipboard: String,
+    cut_buffer: String,
     cutting: bool,
     cut_append: bool,
-    pub dialog_focus: usize,
+    pub(crate) dialog_focus: usize,
 }
 
 impl App {
-    pub fn new(path: Option<PathBuf>) -> App {
+    pub(crate) fn new(path: Option<PathBuf>) -> App {
         let mut app = App {
             doc: Doc::empty(),
             hl: Highlight::new(),
@@ -435,11 +435,11 @@ impl App {
         app
     }
 
-    pub fn say(&mut self, s: impl Into<String>) {
+    pub(crate) fn say(&mut self, s: impl Into<String>) {
         self.message = Some(Message { text: s.into(), at: Instant::now() });
     }
 
-    pub fn message_text(&self) -> Option<&str> {
+    pub(crate) fn message_text(&self) -> Option<&str> {
         self.message.as_ref().filter(|m| m.at.elapsed() < MESSAGE_FOR).map(|m| m.text.as_str())
     }
 
@@ -451,11 +451,11 @@ impl App {
         u128::from(BLINK_HALF_MS[(self.blink_speed.clamp(1, 10) - 1) as usize])
     }
 
-    pub fn caret_on(&self) -> bool {
+    pub(crate) fn caret_on(&self) -> bool {
         (self.last_input.elapsed().as_millis() / self.blink()).is_multiple_of(2)
     }
 
-    pub fn poke_caret(&mut self) {
+    pub(crate) fn poke_caret(&mut self) {
         self.last_input = Instant::now();
     }
 
@@ -465,7 +465,7 @@ impl App {
         Duration::from_millis((b - into) as u64 + 1)
     }
 
-    pub fn wait(&self) -> Duration {
+    pub(crate) fn wait(&self) -> Duration {
         let mut wait = Duration::from_secs(5);
         if self.caret.is_some() {
             wait = wait.min(self.until_blink());
@@ -491,7 +491,7 @@ impl App {
         wait
     }
 
-    pub fn tick(&mut self) -> bool {
+    pub(crate) fn tick(&mut self) -> bool {
         let mut redraw = self.hl_pending;
         let on = self.caret_on();
         if on != self.caret_was_on {
@@ -627,7 +627,7 @@ impl App {
         }
     }
 
-    pub(crate) fn start_prompt(&mut self, kind: PromptKind) {
+    fn start_prompt(&mut self, kind: PromptKind) {
         self.mode = Mode::Prompt(kind);
         let start = match kind {
             PromptKind::Goto | PromptKind::RenameTheme => String::new(),
@@ -695,7 +695,7 @@ impl App {
         self.input.set(&paths::contract(&done));
     }
 
-    pub fn menu_items(&self, index: usize) -> Vec<MenuItem> {
+    pub(crate) fn menu_items(&self, index: usize) -> Vec<MenuItem> {
         let b = &self.backdrop;
         match index {
             0 => vec![
@@ -790,7 +790,7 @@ impl App {
         }
     }
 
-    pub fn open_menu(&mut self, index: usize, pressed: bool) {
+    pub(crate) fn open_menu(&mut self, index: usize, pressed: bool) {
         if index == ABOUT_MENU {
             self.menu = None;
             self.mode = Mode::About;
@@ -823,7 +823,7 @@ impl App {
         }
     }
 
-    pub fn level(&self, m: Meter) -> u8 {
+    pub(crate) fn level(&self, m: Meter) -> u8 {
         match m {
             Meter::Intensity => self.backdrop.intensity(),
             Meter::Speed => self.backdrop.speed(),
@@ -871,7 +871,7 @@ impl App {
         }
     }
 
-    pub fn run(&mut self, a: Action) {
+    pub(crate) fn run(&mut self, a: Action) {
         match a {
             Action::New => self.guard(After::New),
             Action::Open => self.guard(After::Open),
@@ -961,7 +961,7 @@ impl App {
             }
             Action::Background(k) => {
                 self.backdrop.kind = k;
-                self.say(trf("msg.background", &[("name", &k.name())]));
+                self.say(trf("msg.background", &[("name", &kind_name(k))]));
                 self.save_settings();
             }
             Action::RainColor(c) => {
@@ -1099,7 +1099,7 @@ impl App {
         self.typed();
     }
 
-    pub fn set_nav(&mut self, on: bool) {
+    fn set_nav(&mut self, on: bool) {
         self.nav = on;
         self.caret_shape_dirty = true;
         self.doc.break_group();
@@ -1166,7 +1166,7 @@ impl App {
         clipboard::copy(t);
     }
 
-    pub fn paste_text(&mut self, text: &str) {
+    pub(crate) fn paste_text(&mut self, text: &str) {
         match self.mode {
             Mode::Find if self.replace_focus => self.replace.insert(text.lines().next().unwrap_or("")),
             Mode::Find => {
@@ -1305,7 +1305,7 @@ impl App {
         self.find.text.chars().map(|c| self.fold(c)).collect()
     }
 
-    pub fn matches_in(&self, line: &str) -> Vec<(usize, usize)> {
+    pub(crate) fn matches_in(&self, line: &str) -> Vec<(usize, usize)> {
         let needle = self.needle();
         if needle.is_empty() {
             return Vec::new();
@@ -1364,7 +1364,7 @@ impl App {
         };
     }
 
-    pub fn on_key(&mut self, k: KeyEvent) {
+    pub(crate) fn on_key(&mut self, k: KeyEvent) {
         let is_cut = k.modifiers.contains(KeyModifiers::CONTROL) && matches!(k.code, KeyCode::Char('k' | 'K'));
         let was_cutting = std::mem::take(&mut self.cutting);
         self.cut_append = is_cut && was_cutting;
@@ -1620,14 +1620,14 @@ impl App {
         }
     }
 
-    pub fn max_scroll_x(&self) -> usize {
+    pub(crate) fn max_scroll_x(&self) -> usize {
         if self.soft_wrap {
             return 0;
         }
         (self.widest.unwrap_or(0) + 1).saturating_sub(self.layout.text.width as usize)
     }
 
-    pub fn widest_line(&mut self) -> usize {
+    pub(crate) fn widest_line(&mut self) -> usize {
         if let Some(w) = self.widest {
             return w;
         }
@@ -1641,13 +1641,13 @@ impl App {
         w
     }
 
-    pub fn max_scroll(&self) -> usize {
+    pub(crate) fn max_scroll(&self) -> usize {
         let len = self.doc.lines.len();
         let h = self.layout.text.height as usize;
         (len.saturating_sub(h) + h / 2).min(len.saturating_sub(1))
     }
 
-    pub fn rows(&self, line: usize) -> Vec<(usize, usize, usize)> {
+    pub(crate) fn rows(&self, line: usize) -> Vec<(usize, usize, usize)> {
         if !self.soft_wrap {
             return vec![(0, 0, 0)];
         }
@@ -1743,7 +1743,7 @@ impl App {
         self.follow = true;
     }
 
-    pub fn reveal_cursor(&mut self) {
+    pub(crate) fn reveal_cursor(&mut self) {
         let t = self.layout.text;
         let (h, w) = (t.height as usize, t.width as usize);
         if h == 0 || w == 0 {
@@ -1784,7 +1784,7 @@ impl App {
         }
     }
 
-    pub fn thumb(&self) -> (u16, u16) {
+    pub(crate) fn thumb(&self) -> (u16, u16) {
         let h = self.layout.text.height as usize;
         let max = self.max_scroll();
         if h == 0 {
@@ -1841,7 +1841,7 @@ impl App {
         Pos::new(line, col_at_display(&self.doc.lines[line], dx))
     }
 
-    pub fn on_mouse(&mut self, m: MouseEvent) -> bool {
+    pub(crate) fn on_mouse(&mut self, m: MouseEvent) -> bool {
         let target = self.hit(m.column, m.row);
         self.mouse = (m.column, m.row);
         let shift = m.modifiers.contains(KeyModifiers::SHIFT);
@@ -1931,7 +1931,7 @@ impl App {
         true
     }
 
-    pub(crate) fn click_count(&mut self, x: u16, y: u16) -> u8 {
+    fn click_count(&mut self, x: u16, y: u16) -> u8 {
         let now = Instant::now();
         let n = match self.last_click {
             Some(Click { at, x: lx, y: ly, count }) if now.duration_since(at) < DOUBLE_CLICK && (lx, ly) == (x, y) => count % 3 + 1,
@@ -2254,6 +2254,13 @@ fn meter(v: u8) -> String {
     format!("{}{} {v:>2}", "▮".repeat(v), "▯".repeat(background::LEVELS as usize - v))
 }
 
+
+pub(crate) fn kind_name(k: Kind) -> &'static str {
+    match k {
+        Kind::Off => tr("msg.bg_off"),
+        Kind::Matrix => tr("msg.bg_rain"),
+    }
+}
 
 fn wezterm_notice(n: &wezterm::Notice) -> String {
     match n {

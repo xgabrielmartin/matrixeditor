@@ -1,42 +1,36 @@
 use std::time::Duration;
 
-pub const FRAME: Duration = Duration::from_micros(1_000_000 / 24);
+pub(crate) const FRAME: Duration = Duration::from_micros(1_000_000 / 24);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
+pub(crate) enum Kind {
     Off,
     Matrix,
 }
 
-pub const KINDS_COUNT: usize = 2;
+pub(crate) const KINDS_COUNT: usize = 2;
 
 impl Kind {
-    pub fn all() -> impl Iterator<Item = Kind> {
+    pub(crate) fn all() -> impl Iterator<Item = Kind> {
         [Kind::Off, Kind::Matrix].into_iter()
     }
-    pub fn name(self) -> &'static str {
-        match self {
-            Kind::Off => crate::i18n::tr("msg.bg_off"),
-            Kind::Matrix => crate::i18n::tr("msg.bg_rain"),
-        }
-    }
-    pub fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Kind::Off => "off",
             Kind::Matrix => "matrix",
         }
     }
-    pub fn parse(s: &str) -> Option<Kind> {
+    pub(crate) fn parse(s: &str) -> Option<Kind> {
         match s {
             "off" => Some(Kind::Off),
             "digital rain" | "digital_rain" | "matrix" => Some(Kind::Matrix),
             _ => None,
         }
     }
-    pub fn next(self) -> Kind {
+    pub(crate) fn next(self) -> Kind {
         Kind::all().skip_while(|&k| k != self).nth(1).unwrap_or(Kind::Off)
     }
-    pub fn index(self) -> usize {
+    pub(crate) fn index(self) -> usize {
         match self {
             Kind::Off => 0,
             Kind::Matrix => 1,
@@ -44,40 +38,40 @@ impl Kind {
     }
 }
 
-pub const RAIN_DEFAULT: u32 = 0x00ff00;
+pub(crate) const RAIN_DEFAULT: u32 = 0x00ff00;
 
-pub const RAIN_RAINBOW: u32 = 0x0100_0000;
+pub(crate) const RAIN_RAINBOW: u32 = 0x0100_0000;
 
-pub const RAIN_HUES: usize = 9;
+pub(crate) const RAIN_HUES: usize = 9;
 const RAINBOW_LEN: usize = RAIN_HUES * 4;
 
-pub const RAIN_COLORS: [[u32; RAIN_HUES]; 4] = [
+pub(crate) const RAIN_COLORS: [[u32; RAIN_HUES]; 4] = [
     [0xffffff, 0xff9a9a, 0xffc48a, 0xfff08a, 0xa6ffb0, 0x9af6ff, 0x9abaff, 0xd2a6ff, 0xffa6e0],
     [0xc0c0c0, 0xff3b3b, 0xff8c1a, 0xffe01a, 0x39ff14, 0x1af0ff, 0x3b7bff, 0xa64dff, 0xff4dc4],
     [0x8a8a8a, 0xd62020, 0xd96d00, 0xd4b400, 0x1fbf3a, 0x00b8c4, 0x1f5ad6, 0x7a2fd6, 0xd62f9a],
     [0x555555, 0x8f1414, 0x914800, 0x8c7700, 0x137a25, 0x00757d, 0x143a8f, 0x4f1d8f, 0x8f1f66],
 ];
 
-pub const LEVELS: u8 = 10;
+pub(crate) const LEVELS: u8 = 10;
 const STRENGTH: [f32; 10] = [0.05, 0.09, 0.14, 0.20, 0.27, 0.35, 0.45, 0.57, 0.75, 1.0];
 const SPEED: [f32; 10] = [0.10, 0.15, 0.225, 0.30, 0.40, 0.55, 0.70, 0.90, 1.15, 1.55];
 
-pub fn strength(level: u8) -> f32 {
+fn strength(level: u8) -> f32 {
     STRENGTH[(level.clamp(1, LEVELS) - 1) as usize]
 }
 
-pub fn speed(level: u8) -> f32 {
+pub(crate) fn speed(level: u8) -> f32 {
     SPEED[(level.clamp(1, LEVELS) - 1) as usize]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Cell {
-    pub ch: char,
-    pub fg: u32,
-    pub bg: u32,
+pub(crate) struct Cell {
+    pub(crate) ch: char,
+    pub(crate) fg: u32,
+    pub(crate) bg: u32,
 }
 
-pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+pub(crate) fn mix(a: u32, b: u32, t: f32) -> u32 {
     let t = t.clamp(0.0, 1.0);
     let ch = |s: u32| {
         let (x, y) = (((a >> s) & 0xff) as f32, ((b >> s) & 0xff) as f32);
@@ -86,13 +80,13 @@ pub fn mix(a: u32, b: u32, t: f32) -> u32 {
     ch(16) | ch(8) | ch(0)
 }
 
-pub struct Rng(u64);
+struct Rng(u64);
 
 impl Rng {
-    pub fn new(seed: u64) -> Rng {
+    pub(crate) fn new(seed: u64) -> Rng {
         Rng(seed | 1)
     }
-    pub fn next(&mut self) -> u64 {
+    pub(crate) fn next(&mut self) -> u64 {
         let mut x = self.0;
         x ^= x >> 12;
         x ^= x << 25;
@@ -100,24 +94,24 @@ impl Rng {
         self.0 = x;
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
-    pub fn f(&mut self) -> f32 {
+    pub(crate) fn f(&mut self) -> f32 {
         (self.next() >> 40) as f32 / (1u64 << 24) as f32
     }
-    pub fn below(&mut self, n: usize) -> usize {
+    pub(crate) fn below(&mut self, n: usize) -> usize {
         (self.next() % n as u64) as usize
     }
 }
 
-pub fn seed_now() -> u64 {
+fn seed_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0x5eed, |d| d.as_nanos() as u64)
 }
 
-pub struct Backdrop {
-    pub kind: Kind,
-    pub levels: [Levels; KINDS_COUNT],
-    pub matrix_color: u32,
-    pub rain_before: u32,
-    pub stamp: u64,
+pub(crate) struct Backdrop {
+    pub(crate) kind: Kind,
+    pub(crate) levels: [Levels; KINDS_COUNT],
+    pub(crate) matrix_color: u32,
+    pub(crate) rain_before: u32,
+    pub(crate) stamp: u64,
     matrix: Matrix,
     size: (usize, usize),
 }
@@ -128,23 +122,23 @@ pub(crate) struct Levels {
     pub(crate) speed: u8,
 }
 
-pub const DEFAULT_LEVELS: [Levels; KINDS_COUNT] = [Levels { intensity: 4, speed: 5 }, Levels { intensity: 10, speed: 3 }];
+pub(crate) const DEFAULT_LEVELS: [Levels; KINDS_COUNT] = [Levels { intensity: 4, speed: 5 }, Levels { intensity: 10, speed: 3 }];
 
 impl Backdrop {
-    pub fn intensity(&self) -> u8 {
+    pub(crate) fn intensity(&self) -> u8 {
         self.levels[self.kind.index()].intensity
     }
-    pub fn speed(&self) -> u8 {
+    pub(crate) fn speed(&self) -> u8 {
         self.levels[self.kind.index()].speed
     }
-    pub fn set_intensity(&mut self, v: u8) {
+    pub(crate) fn set_intensity(&mut self, v: u8) {
         self.levels[self.kind.index()].intensity = v.clamp(1, LEVELS);
     }
-    pub fn set_speed(&mut self, v: u8) {
+    pub(crate) fn set_speed(&mut self, v: u8) {
         self.levels[self.kind.index()].speed = v.clamp(1, LEVELS);
     }
 
-    pub fn new() -> Backdrop {
+    pub(crate) fn new() -> Backdrop {
         let seed = seed_now();
         Backdrop {
             kind: Kind::Matrix,
@@ -157,11 +151,11 @@ impl Backdrop {
         }
     }
 
-    pub fn animating(&self) -> bool {
+    pub(crate) fn animating(&self) -> bool {
         self.kind != Kind::Off
     }
 
-    pub fn resize(&mut self, cols: usize, rows: usize) {
+    pub(crate) fn resize(&mut self, cols: usize, rows: usize) {
         if self.size != (cols, rows) {
             self.size = (cols, rows);
             self.stamp += 1;
@@ -169,7 +163,7 @@ impl Backdrop {
         }
     }
 
-    pub fn advance(&mut self, dt: f32) -> bool {
+    pub(crate) fn advance(&mut self, dt: f32) -> bool {
         let dt = dt.min(0.25) * speed(self.speed());
         let changed = match self.kind {
             Kind::Off => false,
@@ -181,7 +175,7 @@ impl Backdrop {
         changed
     }
 
-    pub fn layer(&mut self, base: u32, out: &mut Vec<Cell>) {
+    pub(crate) fn layer(&mut self, base: u32, out: &mut Vec<Cell>) {
         let (cols, rows) = self.size;
         out.clear();
         out.resize(cols * rows, Cell { ch: ' ', fg: base, bg: base });

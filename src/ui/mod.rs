@@ -75,11 +75,11 @@ pub(crate) fn put_right(buf: &mut Buffer, right: u16, y: u16, s: &str, fg: u32, 
     x
 }
 
-pub fn menu_title_x(index: usize) -> u16 {
+fn menu_title_x(index: usize) -> u16 {
     2 + menus().iter().take(index).map(|m| m.width() as u16 + 3).sum::<u16>()
 }
 
-pub fn draw(f: &mut Frame, app: &mut App) {
+pub(crate) fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
     app.hits.clear();
     let (fg, bg) = (app.colors.fg, app.colors.bg);
@@ -438,7 +438,7 @@ pub(crate) fn draw_input(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate
     draw_input_at(buf, x, y, w, input, p).0
 }
 
-pub(crate) fn draw_input_at(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::domain::input::Input, p: &Palette) -> ((u16, u16), usize) {
+fn draw_input_at(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::domain::input::Input, p: &Palette) -> ((u16, u16), usize) {
     fill(buf, Rect { x, y, width: w, height: 1 }, p.fg, p.raised);
     let room = w.saturating_sub(2) as usize;
     let start = crate::domain::text::snap_left(&input.text, input.cur.saturating_sub(room));
