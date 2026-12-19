@@ -1,4 +1,6 @@
 pub(crate) mod browser;
+mod input;
+mod keymap;
 pub(crate) mod theme_ui;
 
 use std::path::{Path, PathBuf};
@@ -9,6 +11,7 @@ use ratatui::layout::Rect;
 
 use crate::domain::background::{self, Backdrop, Kind};
 use crate::domain::buffer::{Doc, Pos};
+use crate::domain::input::Input;
 use crate::domain::text::{self, char_len, col_at_display};
 use crate::app::browser::{Browser, SortKey};
 use crate::domain::syntax::Highlight;
@@ -93,11 +96,11 @@ pub struct MenuItem {
 }
 
 impl MenuItem {
-    fn new(label: impl Into<String>, key: &'static str, action: Action) -> MenuItem {
-        MenuItem { label: label.into(), key, action: Some(action), checked: None, heading: false, meter: None, swatches: None }
+    fn new(label: impl Into<String>, action: Action) -> MenuItem {
+        MenuItem { label: label.into(), key: keymap::hint(&action), action: Some(action), checked: None, heading: false, meter: None, swatches: None }
     }
-    fn check(label: impl Into<String>, key: &'static str, action: Action, on: bool) -> MenuItem {
-        MenuItem { checked: Some(on), ..MenuItem::new(label, key, action) }
+    fn check(label: impl Into<String>, action: Action, on: bool) -> MenuItem {
+        MenuItem { checked: Some(on), ..MenuItem::new(label, action) }
     }
     fn sep() -> MenuItem {
         MenuItem { label: String::new(), key: "", action: None, checked: None, heading: false, meter: None, swatches: None }
@@ -112,7 +115,7 @@ impl MenuItem {
         MenuItem { label: label.into(), key: "", action: None, checked: None, heading: false, meter: Some(meter), swatches: None }
     }
     fn swatches(row: [u32; background::RAIN_HUES]) -> MenuItem {
-        MenuItem { swatches: Some(row), ..MenuItem::new("", "", Action::RainColor(row[0])) }
+        MenuItem { swatches: Some(row), ..MenuItem::new("", Action::RainColor(row[0])) }
     }
     pub fn is_sep(&self) -> bool {
         self.action.is_none() && self.label.is_empty()
@@ -222,150 +225,6 @@ pub enum Mode {
     Browser,
 }
 
-#[derive(Default, Clone)]
-pub struct Input {
-    pub text: String,
-    pub cur: usize,
-    pub anchor: Option<usize>,
-}
-
-impl Input {
-    pub fn set(&mut self, s: &str) {
-        self.text = s.to_string();
-        self.cur = char_len(s);
-        self.anchor = None;
-    }
-
-    pub fn selection(&self) -> Option<(usize, usize)> {
-        let a = self.anchor?;
-        (a != self.cur).then(|| (a.min(self.cur), a.max(self.cur)))
-    }
-
-    fn selected_text(&self) -> Option<String> {
-        self.selection().map(|(a, b)| self.text.chars().skip(a).take(b - a).collect())
-    }
-
-    fn delete_selection(&mut self) -> bool {
-        let Some((a, b)) = self.selection() else {
-            self.anchor = None;
-            return false;
-        };
-        let (ba, bb) = (text::byte_at(&self.text, a), text::byte_at(&self.text, b));
-        self.text.replace_range(ba..bb, "");
-        self.cur = a;
-        self.anchor = None;
-        true
-    }
-
-    pub fn select_all(&mut self) {
-        self.anchor = Some(0);
-        self.cur = char_len(&self.text);
-    }
-
-    pub fn select_word(&mut self, at: usize) {
-        let chars: Vec<char> = self.text.chars().collect();
-        let word = |c: char| c.is_alphanumeric() || c == '_' || c == '-';
-        let at = at.min(chars.len().saturating_sub(1));
-        if chars.is_empty() {
-            return;
-        }
-        let (mut s, mut e) = (at, at);
-        if word(chars[at]) {
-            while s > 0 && word(chars[s - 1]) {
-                s -= 1;
-            }
-            while e < chars.len() && word(chars[e]) {
-                e += 1;
-            }
-        } else {
-            e = at + 1;
-        }
-        self.anchor = Some(s);
-        self.cur = e;
-    }
-
-    pub fn insert(&mut self, s: &str) {
-        self.delete_selection();
-        let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        let b = text::byte_at(&self.text, self.cur);
-        self.text.insert_str(b, &s);
-        self.cur += char_len(&s);
-    }
-
-    pub fn move_to(&mut self, at: usize, extend: bool) {
-        if extend {
-            if self.anchor.is_none() {
-                self.anchor = Some(self.cur);
-            }
-        } else {
-            self.anchor = None;
-        }
-        self.cur = at.min(char_len(&self.text));
-    }
-
-    pub fn key(&mut self, k: &KeyEvent) -> bool {
-        let n = char_len(&self.text);
-        let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-        let shift = k.modifiers.contains(KeyModifiers::SHIFT);
-        match k.code {
-            KeyCode::Char(c) if ctrl => match c.to_ascii_lowercase() {
-                'a' => self.select_all(),
-                'c' => crate::platform::clipboard::copy(&self.selected_text().unwrap_or_else(|| self.text.clone())),
-                'x' => {
-                    let t = self.selected_text().unwrap_or_else(|| {
-                        self.select_all();
-                        self.text.clone()
-                    });
-                    crate::platform::clipboard::copy(&t);
-                    return self.delete_selection();
-                }
-                'v' => {
-                    if let Some(t) = crate::platform::clipboard::paste() {
-                        self.insert(t.lines().next().unwrap_or(""));
-                        return true;
-                    }
-                }
-                'u' => {
-                    self.set("");
-                    return true;
-                }
-                _ => {}
-            },
-            KeyCode::Char(c) if !k.modifiers.contains(KeyModifiers::ALT) => {
-                self.insert(&c.to_string());
-                return true;
-            }
-            KeyCode::Backspace | KeyCode::Delete if self.selection().is_some() => return self.delete_selection(),
-            KeyCode::Backspace if self.cur > 0 => {
-                self.anchor = None;
-                let from = text::snap_left(&self.text, self.cur - 1);
-                let (a, b) = (text::byte_at(&self.text, from), text::byte_at(&self.text, self.cur));
-                self.text.replace_range(a..b, "");
-                self.cur = from;
-                return true;
-            }
-            KeyCode::Delete if self.cur < n => {
-                self.anchor = None;
-                let to = text::snap_right(&self.text, self.cur + 1);
-                let (a, b) = (text::byte_at(&self.text, self.cur), text::byte_at(&self.text, to));
-                self.text.replace_range(a..b, "");
-                return true;
-            }
-            KeyCode::Left => match self.selection() {
-                Some((a, _)) if !shift => self.move_to(a, false),
-                _ => self.move_to(text::snap_left(&self.text, self.cur.saturating_sub(1)), shift),
-            },
-            KeyCode::Right => match self.selection() {
-                Some((_, b)) if !shift => self.move_to(b, false),
-                _ => self.move_to(text::snap_right(&self.text, self.cur + 1), shift),
-            },
-            KeyCode::Home => self.move_to(0, shift),
-            KeyCode::End => self.move_to(n, shift),
-            _ => {}
-        }
-        false
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Drag {
@@ -801,75 +660,75 @@ impl App {
         let b = &self.backdrop;
         match index {
             0 => vec![
-                MenuItem::new(tr("item.new"), "Ctrl+Shift+N", Action::New),
-                MenuItem::new(tr("item.open"), "Ctrl+O", Action::Open),
+                MenuItem::new(tr("item.new"), Action::New),
+                MenuItem::new(tr("item.open"), Action::Open),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.save"), "Ctrl+S", Action::Save),
-                MenuItem::new(tr("item.save_as"), "F12", Action::SaveAs),
+                MenuItem::new(tr("item.save"), Action::Save),
+                MenuItem::new(tr("item.save_as"), Action::SaveAs),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.quit"), "Ctrl+Q", Action::Quit),
+                MenuItem::new(tr("item.quit"), Action::Quit),
             ],
             1 => vec![
-                MenuItem::new(tr("item.undo"), "Ctrl+Z", Action::Undo),
-                MenuItem::new(tr("item.redo"), "Ctrl+R", Action::Redo),
+                MenuItem::new(tr("item.undo"), Action::Undo),
+                MenuItem::new(tr("item.redo"), Action::Redo),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.cut"), "Ctrl+X", Action::Cut),
-                MenuItem::new(tr("item.copy"), "Ctrl+C", Action::Copy),
-                MenuItem::new(tr("item.paste"), "Ctrl+V", Action::Paste),
-                MenuItem::new(tr("item.cut_line"), "Ctrl+K", Action::CutLine),
-                MenuItem::new(tr("item.uncut"), "Ctrl+U", Action::Uncut),
-                MenuItem::new(tr("item.select_all"), "Ctrl+A", Action::SelectAll),
+                MenuItem::new(tr("item.cut"), Action::Cut),
+                MenuItem::new(tr("item.copy"), Action::Copy),
+                MenuItem::new(tr("item.paste"), Action::Paste),
+                MenuItem::new(tr("item.cut_line"), Action::CutLine),
+                MenuItem::new(tr("item.uncut"), Action::Uncut),
+                MenuItem::new(tr("item.select_all"), Action::SelectAll),
                 MenuItem::sep(),
                 MenuItem::heading(tr("head.navigation")),
-                MenuItem::check("WASD", "F4", Action::ToggleNav, self.nav),
+                MenuItem::check("WASD", Action::ToggleNav, self.nav),
                 MenuItem::info(tr("item.esc_to_exit").into()),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.indent"), "Tab", Action::Indent),
-                MenuItem::new(tr("item.outdent"), "Shift+Tab", Action::Outdent),
+                MenuItem::new(tr("item.indent"), Action::Indent),
+                MenuItem::new(tr("item.outdent"), Action::Outdent),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.find"), "Ctrl+F", Action::Find),
-                MenuItem::new(tr("item.find_next"), "F3", Action::FindNext),
-                MenuItem::new(tr("item.find_prev"), "Shift+F3", Action::FindPrev),
-                MenuItem::new(tr("item.replace"), "Ctrl+H", Action::Replace),
-                MenuItem::new(tr("item.goto"), "Ctrl+G", Action::GotoLine),
+                MenuItem::new(tr("item.find"), Action::Find),
+                MenuItem::new(tr("item.find_next"), Action::FindNext),
+                MenuItem::new(tr("item.find_prev"), Action::FindPrev),
+                MenuItem::new(tr("item.replace"), Action::Replace),
+                MenuItem::new(tr("item.goto"), Action::GotoLine),
             ],
             2 => vec![
-                MenuItem::check(tr("item.line_numbers"), "", Action::ToggleLineNumbers, self.line_numbers),
-                MenuItem::check(tr("item.soft_wrap"), "", Action::ToggleWrap, self.soft_wrap),
-                MenuItem::check(tr("item.opacity"), "", Action::ToggleTransparent, self.transparent),
+                MenuItem::check(tr("item.line_numbers"), Action::ToggleLineNumbers, self.line_numbers),
+                MenuItem::check(tr("item.soft_wrap"), Action::ToggleWrap, self.soft_wrap),
+                MenuItem::check(tr("item.opacity"), Action::ToggleTransparent, self.transparent),
                 MenuItem::sep(),
                 MenuItem::heading(tr("head.cursor")),
-                MenuItem::check(tr("item.caret_line"), "", Action::SetCaret(CaretShape::Line), self.caret_shape == CaretShape::Line),
-                MenuItem::check(tr("item.caret_block"), "", Action::SetCaret(CaretShape::Block), self.caret_shape == CaretShape::Block),
-                MenuItem::check(tr("item.caret_underscore"), "", Action::SetCaret(CaretShape::Underscore), self.caret_shape == CaretShape::Underscore),
+                MenuItem::check(tr("item.caret_line"), Action::SetCaret(CaretShape::Line), self.caret_shape == CaretShape::Line),
+                MenuItem::check(tr("item.caret_block"), Action::SetCaret(CaretShape::Block), self.caret_shape == CaretShape::Block),
+                MenuItem::check(tr("item.caret_underscore"), Action::SetCaret(CaretShape::Underscore), self.caret_shape == CaretShape::Underscore),
                 MenuItem::meter(tr("item.speed"), Meter::Blink),
-                MenuItem::new(tr("item.slower"), "F10", Action::BlinkSlower),
-                MenuItem::new(tr("item.faster"), "F11", Action::BlinkFaster),
+                MenuItem::new(tr("item.slower"), Action::BlinkSlower),
+                MenuItem::new(tr("item.faster"), Action::BlinkFaster),
                 MenuItem::sep(),
                 MenuItem::heading(tr("head.file_view")),
-                MenuItem::check(tr("item.icon_view"), "", Action::SetFileView(FileView::Icon), self.file_view == FileView::Icon),
-                MenuItem::check(tr("item.list_view"), "", Action::SetFileView(FileView::List), self.file_view == FileView::List),
-                MenuItem::check(tr("item.column_view"), "", Action::SetFileView(FileView::Column), self.file_view == FileView::Column),
+                MenuItem::check(tr("item.icon_view"), Action::SetFileView(FileView::Icon), self.file_view == FileView::Icon),
+                MenuItem::check(tr("item.list_view"), Action::SetFileView(FileView::List), self.file_view == FileView::List),
+                MenuItem::check(tr("item.column_view"), Action::SetFileView(FileView::Column), self.file_view == FileView::Column),
                 MenuItem::sep(),
-                MenuItem::new(tr("item.next_bg"), "F5", Action::CycleBackground),
-                MenuItem::new(tr("item.fainter_bg"), "F6", Action::Fainter),
-                MenuItem::new(tr("item.brighter_bg"), "F7", Action::Brighter),
+                MenuItem::new(tr("item.next_bg"), Action::CycleBackground),
+                MenuItem::new(tr("item.fainter_bg"), Action::Fainter),
+                MenuItem::new(tr("item.brighter_bg"), Action::Brighter),
             ],
             4 => vec![
-                MenuItem::check(tr("item.off"), "", Action::Background(Kind::Off), b.kind == Kind::Off),
-                MenuItem::check(tr("item.digital_rain"), "", Action::Background(Kind::Matrix), b.kind == Kind::Matrix),
-                MenuItem::check(tr("item.rainbow_rain"), "", Action::RainColor(background::RAIN_RAINBOW), b.matrix_color == background::RAIN_RAINBOW),
+                MenuItem::check(tr("item.off"), Action::Background(Kind::Off), b.kind == Kind::Off),
+                MenuItem::check(tr("item.digital_rain"), Action::Background(Kind::Matrix), b.kind == Kind::Matrix),
+                MenuItem::check(tr("item.rainbow_rain"), Action::RainColor(background::RAIN_RAINBOW), b.matrix_color == background::RAIN_RAINBOW),
                 MenuItem::sep(),
                 MenuItem::meter(tr("item.intensity"), Meter::Intensity),
-                MenuItem::new(tr("item.fainter"), "F6", Action::Fainter),
-                MenuItem::new(tr("item.brighter"), "F7", Action::Brighter),
+                MenuItem::new(tr("item.fainter"), Action::Fainter),
+                MenuItem::new(tr("item.brighter"), Action::Brighter),
                 MenuItem::sep(),
                 MenuItem::meter(tr("item.speed"), Meter::Speed),
-                MenuItem::new(tr("item.faster"), "F9", Action::Faster),
-                MenuItem::new(tr("item.slower"), "F8", Action::Slower),
+                MenuItem::new(tr("item.faster"), Action::Faster),
+                MenuItem::new(tr("item.slower"), Action::Slower),
                 MenuItem::sep(),
                 MenuItem::heading(tr("head.rain_color")),
-                MenuItem::check(tr("item.default"), "", Action::RainColor(background::RAIN_DEFAULT), b.matrix_color == background::RAIN_DEFAULT),
+                MenuItem::check(tr("item.default"), Action::RainColor(background::RAIN_DEFAULT), b.matrix_color == background::RAIN_DEFAULT),
                 MenuItem::heading(" "),
             ]
             .into_iter()
@@ -877,10 +736,10 @@ impl App {
             .collect(),
             3 => {
                 let custom = self.theme.custom;
-                let maybe = |label: &str, a: Action| MenuItem { action: custom.then_some(a), ..MenuItem::new(label, "", Action::ChooseTheme) };
+                let maybe = |label: &str, a: Action| MenuItem { action: custom.then_some(a), key: "", ..MenuItem::new(label, Action::ChooseTheme) };
                 vec![
-                    MenuItem::new(tr("item.choose_theme"), "Ctrl+T", Action::ChooseTheme),
-                    MenuItem::new(tr("item.edit_theme"), "", Action::EditTheme),
+                    MenuItem::new(tr("item.choose_theme"), Action::ChooseTheme),
+                    MenuItem::new(tr("item.edit_theme"), Action::EditTheme),
                     MenuItem::sep(),
                     maybe(tr("item.rename_theme"), Action::RenameTheme),
                     maybe(tr("item.delete_theme"), Action::DeleteTheme),
@@ -1553,7 +1412,7 @@ impl App {
             _ => {}
         }
 
-        if let Some(a) = shortcut(&k).filter(|a| !(self.mode == Mode::Find && *a == Action::Uncut)) {
+        if let Some(a) = keymap::shortcut(&k).filter(|a| !(self.mode == Mode::Find && *a == Action::Uncut)) {
             self.run(a);
             return;
         }
@@ -1709,7 +1568,7 @@ impl App {
                 }
             }
             _ => {
-                if let Some(a) = shortcut(&k) {
+                if let Some(a) = keymap::shortcut(&k) {
                     if a.keeps_menu() {
                         self.run(a);
                         self.refresh_menu();
@@ -2356,55 +2215,6 @@ fn meter(v: u8) -> String {
     format!("{}{} {v:>2}", "▮".repeat(v), "▯".repeat(background::LEVELS as usize - v))
 }
 
-fn shortcut(k: &KeyEvent) -> Option<Action> {
-    let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
-    let shift = k.modifiers.contains(KeyModifiers::SHIFT);
-    if ctrl {
-        let c = match k.code {
-            KeyCode::Char(c) => c.to_ascii_lowercase(),
-            _ => return None,
-        };
-        return Some(match c {
-            'n' if shift => Action::New,
-            'n' => Action::PageDown,
-            'b' => Action::PageUp,
-            'r' | 'y' => Action::Redo,
-            'k' => Action::CutLine,
-            'u' => Action::Uncut,
-            'o' => Action::Open,
-            's' if shift => Action::SaveAs,
-            's' => Action::Save,
-            'q' => Action::Quit,
-            'z' if shift => Action::Redo,
-            'z' => Action::Undo,
-            'x' => Action::Cut,
-            'c' => Action::Copy,
-            'v' => Action::Paste,
-            'a' => Action::SelectAll,
-            'f' => Action::Find,
-            'g' => Action::GotoLine,
-            'h' => Action::Replace,
-            't' => Action::ChooseTheme,
-            'l' => Action::Repaint,
-            _ => return None,
-        });
-    }
-    Some(match k.code {
-        KeyCode::F(1) => Action::Help,
-        KeyCode::F(3) if shift => Action::FindPrev,
-        KeyCode::F(3) => Action::FindNext,
-        KeyCode::F(4) => Action::ToggleNav,
-        KeyCode::F(5) => Action::CycleBackground,
-        KeyCode::F(6) => Action::Fainter,
-        KeyCode::F(7) => Action::Brighter,
-        KeyCode::F(8) => Action::Slower,
-        KeyCode::F(9) => Action::Faster,
-        KeyCode::F(10) => Action::BlinkSlower,
-        KeyCode::F(11) => Action::BlinkFaster,
-        KeyCode::F(12) => Action::SaveAs,
-        _ => return None,
-    })
-}
 
 fn wezterm_notice(n: &wezterm::Notice) -> String {
     match n {
