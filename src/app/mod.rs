@@ -8,14 +8,16 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent,
 use ratatui::layout::Rect;
 
 use crate::domain::background::{self, Backdrop, Kind};
-use crate::domain::buffer::{self, char_len, col_at_display, Doc, Pos};
-use crate::app::browser::{Browser, FileView, SortKey};
+use crate::domain::buffer::{Doc, Pos};
+use crate::domain::text::{self, char_len, col_at_display};
+use crate::app::browser::{Browser, SortKey};
 use crate::domain::syntax::Highlight;
-use crate::domain::theme::{self, Colors, Theme};
+use crate::domain::theme::{Colors, Theme};
 pub use crate::app::theme_ui::{Picker, ThemeEditor};
 use crate::i18n::{tr, trf};
-use crate::platform::clipboard;
-use crate::store::settings_file;
+use crate::platform::{clipboard, wezterm};
+use crate::domain::settings::{CaretShape, FileView, Settings};
+use crate::store::{document, listing, paths, places, settings_file, themes};
 
 pub fn menus() -> [&'static str; 6] {
     ["menu.file", "menu.edit", "menu.view", "menu.theme", "menu.background", "menu.about"].map(tr)
@@ -132,25 +134,6 @@ pub enum Meter {
     Blink,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CaretShape {
-    Line,
-    Block,
-    Underscore,
-}
-
-impl CaretShape {
-    pub fn name(self) -> &'static str {
-        match self {
-            CaretShape::Line => "line",
-            CaretShape::Block => "block",
-            CaretShape::Underscore => "underscore",
-        }
-    }
-    pub fn parse(s: &str) -> Option<CaretShape> {
-        [CaretShape::Line, CaretShape::Block, CaretShape::Underscore].into_iter().find(|c| c.name() == s)
-    }
-}
 
 const BLINK_HALF_MS: [u64; 10] = [1000, 850, 720, 620, 530, 460, 400, 340, 290, 250];
 pub const DEFAULT_BLINK: u8 = 5;
@@ -267,7 +250,7 @@ impl Input {
             self.anchor = None;
             return false;
         };
-        let (ba, bb) = (buffer::byte_at(&self.text, a), buffer::byte_at(&self.text, b));
+        let (ba, bb) = (text::byte_at(&self.text, a), text::byte_at(&self.text, b));
         self.text.replace_range(ba..bb, "");
         self.cur = a;
         self.anchor = None;
@@ -304,7 +287,7 @@ impl Input {
     pub fn insert(&mut self, s: &str) {
         self.delete_selection();
         let s: String = s.chars().filter(|c| !c.is_control()).collect();
-        let b = buffer::byte_at(&self.text, self.cur);
+        let b = text::byte_at(&self.text, self.cur);
         self.text.insert_str(b, &s);
         self.cur += char_len(&s);
     }
@@ -355,26 +338,26 @@ impl Input {
             KeyCode::Backspace | KeyCode::Delete if self.selection().is_some() => return self.delete_selection(),
             KeyCode::Backspace if self.cur > 0 => {
                 self.anchor = None;
-                let from = buffer::snap_left(&self.text, self.cur - 1);
-                let (a, b) = (buffer::byte_at(&self.text, from), buffer::byte_at(&self.text, self.cur));
+                let from = text::snap_left(&self.text, self.cur - 1);
+                let (a, b) = (text::byte_at(&self.text, from), text::byte_at(&self.text, self.cur));
                 self.text.replace_range(a..b, "");
                 self.cur = from;
                 return true;
             }
             KeyCode::Delete if self.cur < n => {
                 self.anchor = None;
-                let to = buffer::snap_right(&self.text, self.cur + 1);
-                let (a, b) = (buffer::byte_at(&self.text, self.cur), buffer::byte_at(&self.text, to));
+                let to = text::snap_right(&self.text, self.cur + 1);
+                let (a, b) = (text::byte_at(&self.text, self.cur), text::byte_at(&self.text, to));
                 self.text.replace_range(a..b, "");
                 return true;
             }
             KeyCode::Left => match self.selection() {
                 Some((a, _)) if !shift => self.move_to(a, false),
-                _ => self.move_to(buffer::snap_left(&self.text, self.cur.saturating_sub(1)), shift),
+                _ => self.move_to(text::snap_left(&self.text, self.cur.saturating_sub(1)), shift),
             },
             KeyCode::Right => match self.selection() {
                 Some((_, b)) if !shift => self.move_to(b, false),
-                _ => self.move_to(buffer::snap_right(&self.text, self.cur + 1), shift),
+                _ => self.move_to(text::snap_right(&self.text, self.cur + 1), shift),
             },
             KeyCode::Home => self.move_to(0, shift),
             KeyCode::End => self.move_to(n, shift),
@@ -538,17 +521,15 @@ impl App {
             cut_append: false,
             dialog_focus: 0,
         };
-        settings_file::load(&mut app);
-        if let Some(dir) = theme::themes_dir() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        app.themes = theme::all();
+        app.load_settings();
+        themes::ensure_dir();
+        app.themes = themes::all();
         if let Some(t) = app.themes.iter().find(|t| t.name == app.theme_name).cloned() {
             app.set_theme(t);
         }
         app.refresh_colors();
-        if let Some(m) = crate::platform::wezterm::check() {
-            app.say(m);
+        if let Some(n) = wezterm::check(paths::config_dir().map(|d| d.join("wezterm-checked"))) {
+            app.say(wezterm_notice(&n));
         }
         if let Some(p) = path {
             app.load(&p);
@@ -652,17 +633,17 @@ impl App {
 
     fn remember_place(&self) {
         if let Some(p) = self.doc.path.as_deref().filter(|p| p.is_file()) {
-            settings_file::remember(p, self.doc.cursor);
+            places::remember(p, self.doc.cursor);
         }
     }
 
     pub(crate) fn load(&mut self, path: &Path) {
-        match Doc::open(path) {
-            Ok((doc, clean)) => {
+        match document::open(path) {
+            Ok(document::Opened { doc, valid_utf8: clean }) => {
                 self.remember_place();
                 self.doc = doc;
                 self.after_doc_change();
-                if let Some(at) = settings_file::recall(path) {
+                if let Some(at) = places::recall(path) {
                     self.doc.cursor = self.doc.clamp(at);
                     self.center = true;
                 }
@@ -672,6 +653,52 @@ impl App {
             }
             Err(e) => self.say(trf("msg.cant_open", &[("path", &path.display()), ("e", &e)])),
         }
+    }
+
+    fn settings(&self, theme: String) -> Settings {
+        Settings {
+            background: self.backdrop.kind,
+            levels: self.backdrop.levels,
+            rain_color: self.backdrop.matrix_color,
+            line_numbers: self.line_numbers,
+            soft_wrap: self.soft_wrap,
+            theme,
+            transparent: self.transparent,
+            file_view: self.file_view,
+            show_hidden_files: self.show_hidden,
+            cursor: self.caret_shape,
+            cursor_blink: self.blink_speed,
+            language: self.language.clone(),
+        }
+    }
+
+    fn load_settings(&mut self) {
+        let Some(text) = settings_file::read() else { return };
+        let s = settings_file::parse(&text, self.settings(self.theme_name.clone()));
+        self.backdrop.kind = s.background;
+        self.backdrop.levels = s.levels;
+        self.backdrop.matrix_color = s.rain_color;
+        self.line_numbers = s.line_numbers;
+        self.soft_wrap = s.soft_wrap;
+        self.theme_name = s.theme;
+        self.transparent = s.transparent;
+        self.file_view = s.file_view;
+        self.show_hidden = s.show_hidden_files;
+        self.caret_shape = s.cursor;
+        self.blink_speed = s.cursor_blink;
+        self.language = s.language;
+        self.saved_settings = text;
+    }
+
+    pub(crate) fn save_settings(&mut self) {
+        let text = settings_file::render(&self.settings(self.theme.name.clone()));
+        if text != self.saved_settings && settings_file::write(&text) {
+            self.saved_settings = text;
+        }
+    }
+
+    pub(crate) fn doc_name(&self) -> String {
+        self.doc.file_name().unwrap_or_else(|| tr("doc.untitled").to_string())
     }
 
     fn after_doc_change(&mut self) {
@@ -690,9 +717,9 @@ impl App {
             self.start_prompt(PromptKind::SaveAs);
             return false;
         }
-        match self.doc.save() {
+        match document::save(&mut self.doc) {
             Ok(()) => {
-                self.say(trf("msg.saved", &[("name", &self.doc.name())]));
+                self.say(trf("msg.saved", &[("name", &self.doc_name())]));
                 true
             }
             Err(e) => {
@@ -706,7 +733,7 @@ impl App {
         self.mode = Mode::Prompt(kind);
         let start = match kind {
             PromptKind::Goto | PromptKind::RenameTheme => String::new(),
-            PromptKind::SaveAs => self.doc.path.as_ref().map_or_else(cwd_prefix, |p| contract(&p.to_string_lossy())),
+            PromptKind::SaveAs => self.doc.path.as_ref().map_or_else(paths::cwd_prefix, |p| paths::contract(&p.to_string_lossy())),
         };
         self.input.set(&start);
     }
@@ -729,7 +756,7 @@ impl App {
                 Err(_) => self.say(tr("msg.type_line")),
             },
             PromptKind::SaveAs => {
-                let path = PathBuf::from(expand(&text));
+                let path = PathBuf::from(paths::expand(&text));
                 if path.symlink_metadata().is_ok() {
                     self.say(trf("msg.exists", &[("name", &text)]));
                     self.mode = Mode::Prompt(PromptKind::SaveAs);
@@ -746,36 +773,28 @@ impl App {
     }
 
     fn complete_path(&mut self) {
-        let typed = expand(&self.input.text);
-        let (dir, stem) = match typed.rfind(is_sep) {
+        let typed = paths::expand(&self.input.text);
+        let (dir, stem) = match typed.rfind(paths::is_sep) {
             Some(i) => (typed[..=i].to_string(), typed[i + 1..].to_string()),
             None => (String::new(), typed.clone()),
         };
-        let Ok(entries) = std::fs::read_dir(if dir.is_empty() { "." } else { &dir }) else { return };
-        let mut names: Vec<(String, bool)> = entries
-            .flatten()
-            .filter_map(|e| {
-                let name = e.file_name().to_string_lossy().into_owned();
-                (name.starts_with(&stem) && (!name.starts_with('.') || stem.starts_with('.'))).then(|| (name, e.path().is_dir()))
-            })
-            .collect();
-        names.sort();
+        let Some(names) = listing::completions(if dir.is_empty() { "." } else { &dir }, &stem) else { return };
         let Some(first) = names.first() else { return };
-        let mut common = first.0.clone();
-        for (n, _) in &names[1..] {
-            while !n.starts_with(&common) {
+        let mut common = first.name.clone();
+        for n in &names[1..] {
+            while !n.name.starts_with(&common) {
                 common.pop();
             }
         }
-        let mut done = if typed.contains(is_sep) { format!("{dir}{common}") } else { common.clone() };
-        if names.len() == 1 && names[0].1 {
+        let mut done = if typed.contains(paths::is_sep) { format!("{dir}{common}") } else { common.clone() };
+        if names.len() == 1 && names[0].is_dir {
             done.push(std::path::MAIN_SEPARATOR);
         }
         if names.len() > 1 && common == stem {
-            let list: Vec<&str> = names.iter().take(8).map(|n| n.0.as_str()).collect();
+            let list: Vec<&str> = names.iter().take(8).map(|n| n.name.as_str()).collect();
             self.say(format!("{}{}", list.join("  "), if names.len() > 8 { "  …" } else { "" }));
         }
-        self.input.set(&contract(&done));
+        self.input.set(&paths::contract(&done));
     }
 
     pub fn menu_items(&self, index: usize) -> Vec<MenuItem> {
@@ -930,7 +949,7 @@ impl App {
     fn step_level(&mut self, m: Meter, up: bool) -> u8 {
         let v = self.level(m);
         let v = self.set_level(m, if up { v + 1 } else { v.saturating_sub(1) });
-        settings_file::save(self);
+        self.save_settings();
         v
     }
 
@@ -1012,7 +1031,7 @@ impl App {
             Action::GotoLine => self.start_prompt(PromptKind::Goto),
             Action::ToggleLineNumbers => {
                 self.line_numbers = !self.line_numbers;
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::ToggleWrap => {
                 self.soft_wrap = !self.soft_wrap;
@@ -1020,24 +1039,24 @@ impl App {
                 self.scroll_sub = 0;
                 self.doc.want_col = None;
                 self.follow = true;
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::ToggleTransparent => {
                 self.transparent = !self.transparent;
                 self.refresh_colors();
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::SetFileView(v) => {
                 self.file_view = v;
                 if let Some(b) = self.browser.as_mut() {
                     b.set_view(v);
                 }
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::SetCaret(c) => {
                 self.caret_shape = c;
                 self.caret_shape_dirty = true;
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::BlinkFaster | Action::BlinkSlower => {
                 self.step_level(Meter::Blink, a == Action::BlinkFaster);
@@ -1045,7 +1064,7 @@ impl App {
             Action::Background(k) => {
                 self.backdrop.kind = k;
                 self.say(trf("msg.background", &[("name", &k.name())]));
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::RainColor(c) => {
                 let b = &mut self.backdrop;
@@ -1057,7 +1076,7 @@ impl App {
                     b.rain_before = b.matrix_color;
                     b.matrix_color = c;
                 }
-                settings_file::save(self);
+                self.save_settings();
             }
             Action::CycleBackground => {
                 let k = self.backdrop.kind.next();
@@ -1320,9 +1339,9 @@ impl App {
             let mut out = String::with_capacity(line.len());
             let mut last = 0;
             for (s, e) in found {
-                out.push_str(&line[last..buffer::byte_at(line, s)]);
+                out.push_str(&line[last..text::byte_at(line, s)]);
                 out.push_str(with);
-                last = buffer::byte_at(line, e);
+                last = text::byte_at(line, e);
             }
             out.push_str(&line[last..]);
             changed.push((i, out));
@@ -1644,8 +1663,8 @@ impl App {
                 if d.selection().is_some_and(|(a, b)| a.line != b.line) {
                     d.indent_lines(false);
                 } else {
-                    let col = buffer::display_col(&d.lines[d.cursor.line], d.cursor.col);
-                    d.insert(&" ".repeat(buffer::TAB - col % buffer::TAB));
+                    let col = text::display_col(&d.lines[d.cursor.line], d.cursor.col);
+                    d.insert(&" ".repeat(text::TAB - col % text::TAB));
                 }
                 self.typed();
             }
@@ -1716,8 +1735,8 @@ impl App {
         }
         let mut w = 0;
         for l in &self.doc.lines {
-            if l.len() * buffer::TAB > w {
-                w = w.max(buffer::display_col(l, char_len(l)));
+            if l.len() * text::TAB > w {
+                w = w.max(text::display_col(l, char_len(l)));
             }
         }
         self.widest = Some(w);
@@ -1734,7 +1753,7 @@ impl App {
         if !self.soft_wrap {
             return vec![(0, 0, 0)];
         }
-        buffer::wrap_rows(&self.doc.lines[line], (self.layout.text.width as usize).saturating_sub(1))
+        text::wrap_rows(&self.doc.lines[line], (self.layout.text.width as usize).saturating_sub(1))
     }
 
     fn scroll_by(&mut self, d: isize) {
@@ -1779,8 +1798,8 @@ impl App {
         let c = self.doc.cursor;
         let (n, mut line) = (self.doc.lines.len(), c.line);
         let mut rows = self.rows(line);
-        let mut row = buffer::row_of(&rows, c.col);
-        let want = self.doc.want_col.unwrap_or_else(|| buffer::display_col(&self.doc.lines[line], c.col) - rows[row].1);
+        let mut row = text::row_of(&rows, c.col);
+        let want = self.doc.want_col.unwrap_or_else(|| text::display_col(&self.doc.lines[line], c.col) - rows[row].1);
         let mut end = None;
         for _ in 0..delta.unsigned_abs() {
             if delta < 0 && row > 0 {
@@ -1818,7 +1837,7 @@ impl App {
         let h = self.layout.text.height as usize;
         if self.soft_wrap {
             let c = self.doc.cursor;
-            let row = buffer::row_of(&self.rows(c.line), c.col);
+            let row = text::row_of(&self.rows(c.line), c.col);
             self.top_above(c.line, row, h / 2);
         } else {
             self.scroll_y = self.doc.cursor.line.saturating_sub(h / 2).min(self.max_scroll());
@@ -1835,7 +1854,7 @@ impl App {
         let c = self.doc.cursor;
         if self.soft_wrap {
             self.scroll_x = 0;
-            let row = buffer::row_of(&self.rows(c.line), c.col);
+            let row = text::row_of(&self.rows(c.line), c.col);
             if (c.line, row) < (self.scroll_y, self.scroll_sub) {
                 (self.scroll_y, self.scroll_sub) = (c.line, row);
                 return;
@@ -1858,7 +1877,7 @@ impl App {
         } else if c.line >= self.scroll_y + h {
             self.scroll_y = c.line + 1 - h;
         }
-        let x = buffer::display_col(&self.doc.lines[c.line], c.col);
+        let x = text::display_col(&self.doc.lines[c.line], c.col);
         let margin = (w / 6).min(8);
         if x < self.scroll_x {
             self.scroll_x = x.saturating_sub(margin);
@@ -1972,7 +1991,7 @@ impl App {
             }
             MouseEventKind::Up(MouseButton::Left) => {
                 if self.meter_drag.take().is_some() {
-                    settings_file::save(self);
+                    self.save_settings();
                 }
                 self.name_drag = false;
                 if let Some(menu) = &self.menu {
@@ -2213,7 +2232,7 @@ impl App {
         }
         let on_disk = self.doc.path.clone().filter(|p| p.exists());
         if let Some(old) = &on_disk {
-            if let Err(e) = std::fs::rename(old, &target) {
+            if let Err(e) = document::rename(old, &target) {
                 self.say(trf("msg.cant_rename", &[("e", &e)]));
                 self.mode = Mode::RenameFile;
                 return;
@@ -2226,7 +2245,7 @@ impl App {
         self.hl.detect(self.doc.path.as_deref(), &first);
         self.doc.first_changed = usize::MAX;
         if !was_on_disk {
-            match self.doc.save() {
+            match document::save(&mut self.doc) {
                 Ok(()) => self.say(trf("msg.saved", &[("name", &name)])),
                 Err(e) => self.say(trf("msg.cant_save_name", &[("name", &name), ("e", &e)])),
             }
@@ -2237,9 +2256,9 @@ impl App {
         let (x0, start) = self.name_box.unwrap_or((1, 0));
         let mut at = start;
         let mut cx = x0;
-        for (i, _, g) in buffer::clusters(&self.input.text).skip_while(|c| c.0 < start) {
+        for (i, _, g) in text::clusters(&self.input.text).skip_while(|c| c.0 < start) {
             at = i;
-            let w = buffer::cluster_width(g) as u16;
+            let w = text::cluster_width(g) as u16;
             if x < cx + w.div_ceil(2).max(1) && x < cx + w {
                 return at;
             }
@@ -2387,30 +2406,18 @@ fn shortcut(k: &KeyEvent) -> Option<Action> {
     })
 }
 
-pub(crate) fn home() -> Option<String> {
-    dirs::home_dir().map(|h| h.to_string_lossy().into_owned()).filter(|h| !h.is_empty())
-}
-
-pub(crate) fn is_sep(c: char) -> bool {
-    c == '/' || (cfg!(windows) && c == '\\')
-}
-
-fn expand(s: &str) -> String {
-    match (s.strip_prefix('~'), home()) {
-        (Some(rest), Some(h)) if rest.is_empty() || rest.starts_with(is_sep) => format!("{h}{rest}"),
-        _ => s.to_string(),
+fn wezterm_notice(n: &wezterm::Notice) -> String {
+    match n {
+        wezterm::Notice::NeedsFont => trf("msg.wez_font", &[("font", &wezterm::FONT)]),
+        wezterm::Notice::WroteConfig => tr("msg.wez_wrote").into(),
     }
 }
 
-pub(crate) fn contract(s: &str) -> String {
-    match home() {
-        Some(h) if s == h => "~".into(),
-        Some(h) if s.starts_with(&h) && s[h.len()..].starts_with(is_sep) => format!("~{}", &s[h.len()..]),
-        _ => s.to_string(),
+#[cfg(test)]
+mod wezterm_notice_tests {
+    #[test]
+    fn notices_read_as_before() {
+        assert!(super::wezterm_notice(&super::wezterm::Notice::WroteConfig).starts_with("Wrote"));
+        assert!(super::wezterm_notice(&super::wezterm::Notice::NeedsFont).starts_with("Rain needs font"));
     }
-}
-
-fn cwd_prefix() -> String {
-    let sep = std::path::MAIN_SEPARATOR;
-    std::env::current_dir().map(|d| format!("{}{sep}", contract(&d.to_string_lossy()).trim_end_matches(is_sep))).unwrap_or_default()
 }

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-const FONT: &str = if cfg!(target_os = "macos") {
+pub(crate) const FONT: &str = if cfg!(target_os = "macos") {
     "Hiragino Sans"
 } else if cfg!(windows) {
     "Yu Gothic"
@@ -15,7 +15,13 @@ fn config_text() -> String {
     )
 }
 
-pub fn check() -> Option<String> {
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Notice {
+    NeedsFont,
+    WroteConfig,
+}
+
+pub(crate) fn check(marker: Option<PathBuf>) -> Option<Notice> {
     let in_wezterm = std::env::var_os("TERM_PROGRAM").is_some_and(|t| t == "WezTerm");
     if cfg!(test) || !in_wezterm {
         return None;
@@ -25,17 +31,17 @@ pub fn check() -> Option<String> {
     configs.extend(std::env::var_os("WEZTERM_CONFIG_FILE").map(PathBuf::from));
     configs.extend(std::env::var_os("XDG_CONFIG_HOME").map(|x| PathBuf::from(x).join("wezterm/wezterm.lua")));
     configs.push(home.join(".config/wezterm/wezterm.lua"));
-    let marker = crate::store::settings_file::config_dir()?.join("wezterm-checked");
+    let marker = marker?;
     check_in(&home, &configs, &marker)
 }
 
-fn check_in(home: &Path, configs: &[PathBuf], marker: &Path) -> Option<String> {
+fn check_in(home: &Path, configs: &[PathBuf], marker: &Path) -> Option<Notice> {
     if marker.exists() {
         return None;
     }
     let own = home.join(".wezterm.lua");
     let message = if own.exists() || configs.iter().any(|c| c.exists()) {
-        crate::i18n::trf("msg.wez_font", &[("font", &FONT)])
+        Notice::NeedsFont
     } else {
         let made = std::fs::OpenOptions::new()
             .write(true)
@@ -45,7 +51,7 @@ fn check_in(home: &Path, configs: &[PathBuf], marker: &Path) -> Option<String> {
         if made.is_err() {
             return None;
         }
-        crate::i18n::tr("msg.wez_wrote").into()
+        Notice::WroteConfig
     };
     if let Some(dir) = marker.parent() {
         let _ = std::fs::create_dir_all(dir);
@@ -69,7 +75,7 @@ mod tests {
     fn writes_a_config_once_when_there_is_none() {
         let home = temp("none");
         let marker = home.join("cfg/wezterm-checked");
-        assert!(check_in(&home, &[], &marker).unwrap().starts_with("Wrote"));
+        assert_eq!(check_in(&home, &[], &marker), Some(Notice::WroteConfig));
         let text = std::fs::read_to_string(home.join(".wezterm.lua")).unwrap();
         assert!(text.contains(FONT));
         assert_eq!(check_in(&home, &[], &marker), None, "only the first time");
@@ -82,7 +88,7 @@ mod tests {
         let theirs = home.join("wezterm.lua");
         std::fs::write(&theirs, "return {}\n").unwrap();
         let marker = home.join("cfg/wezterm-checked");
-        assert!(check_in(&home, std::slice::from_ref(&theirs), &marker).unwrap().starts_with("Rain needs font"));
+        assert_eq!(check_in(&home, std::slice::from_ref(&theirs), &marker), Some(Notice::NeedsFont));
         assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "return {}\n");
         assert!(!home.join(".wezterm.lua").exists());
         let _ = std::fs::remove_dir_all(&home);

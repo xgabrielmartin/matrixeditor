@@ -2,7 +2,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Input, Mode, Target};
 use crate::i18n::{tr, trf};
-use crate::store::settings_file;
+use crate::store::themes;
 use crate::domain::theme::{self, parse_hex, Theme, CATEGORIES};
 
 #[derive(Default)]
@@ -69,7 +69,7 @@ impl App {
     }
 
     fn reload_themes(&mut self) {
-        self.themes = theme::all();
+        self.themes = themes::all();
     }
 
     pub fn open_picker(&mut self) {
@@ -121,7 +121,7 @@ impl App {
         self.mode = Mode::Edit;
         let original = self.picker.original.take();
         if keep {
-            settings_file::save(self);
+            self.save_settings();
             self.say(trf("msg.theme", &[("name", &self.theme.name)]));
         } else if let Some(t) = original {
             self.set_theme(t);
@@ -212,12 +212,12 @@ impl App {
             self.editor_start_naming();
             return;
         }
-        match theme::save_custom(&self.theme) {
+        match themes::save_custom(&self.theme) {
             Ok(()) => {
                 self.mode = Mode::Edit;
                 self.editor.original = None;
                 self.reload_themes();
-                settings_file::save(self);
+                self.save_settings();
                 self.say(trf("msg.saved_theme", &[("name", &self.theme.name)]));
             }
             Err(e) => self.say(trf("msg.cant_save_theme", &[("e", &e)])),
@@ -245,14 +245,14 @@ impl App {
         t.name.clone_from(&name);
         t.sel_bg = Some(t.selection());
         t.custom = true;
-        match theme::save_custom(&t) {
+        match themes::save_custom(&t) {
             Ok(()) => {
                 self.editor.naming = None;
                 self.editor.original = None;
                 self.mode = Mode::Edit;
                 self.set_theme(t);
                 self.reload_themes();
-                settings_file::save(self);
+                self.save_settings();
                 self.say(trf("msg.saved_new_theme", &[("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_save_theme", &[("e", &e)])),
@@ -343,11 +343,11 @@ impl App {
         let old = self.theme.name.clone();
         let mut t = self.theme.clone();
         t.name = name.to_string();
-        match theme::save_custom(&t).and_then(|()| theme::delete_custom(&old)) {
+        match themes::save_custom(&t).and_then(|()| themes::delete_custom(&old)) {
             Ok(()) => {
                 self.set_theme(t);
                 self.reload_themes();
-                settings_file::save(self);
+                self.save_settings();
                 self.say(trf("msg.renamed_theme", &[("old", &old), ("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_rename_theme", &[("e", &e)])),
@@ -360,11 +360,11 @@ impl App {
             return;
         }
         let name = self.theme.name.clone();
-        match theme::delete_custom(&name) {
+        match themes::delete_custom(&name) {
             Ok(()) => {
                 self.set_theme(Theme::default_theme());
                 self.reload_themes();
-                settings_file::save(self);
+                self.save_settings();
                 self.say(trf("msg.deleted_theme", &[("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_delete_theme", &[("e", &e)])),

@@ -7,7 +7,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::app::{menus, meter_label, App, Layout, Meter, Mode, PromptKind, Target};
 use crate::i18n::{tr, trf};
 use crate::domain::background::LEVELS;
-use crate::domain::buffer::{cluster_width, clusters, display_col, TAB};
+use crate::domain::text::{cluster_width, clusters, display_col, TAB};
 use unicode_segmentation::UnicodeSegmentation;
 use crate::domain::theme::Colors;
 
@@ -90,7 +90,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
     app.caret = draw_all(buf, app, area);
     app.caret_painted = false;
-    let block = app.nav || app.caret_shape == crate::app::CaretShape::Block;
+    let block = app.nav || app.caret_shape == crate::domain::settings::CaretShape::Block;
     if let (Some((x, y)), Some(c), true) = (app.caret, app.theme.cursor_color(), block) {
         app.caret_painted = true;
         if app.caret_on() {
@@ -410,7 +410,7 @@ fn draw_status(buf: &mut Buffer, app: &mut App, p: &Palette) {
     app.status_caret = caret;
     let room = right.saturating_sub(2);
     let left_end = {
-        let name = app.doc.name();
+        let name = app.doc_name();
         let (used, name_w) = if app.mode == Mode::RenameFile {
             let w = (app.input.text.width() as u16 + 3).clamp(4, room.max(4));
             let (caret, start) = draw_input_at(buf, 0, y, w, &app.input, p);
@@ -444,7 +444,7 @@ fn draw_path(buf: &mut Buffer, app: &App, p: &Palette, y: u16, from: u16, to: u1
     let room = ((to - from) as usize).min(app.layout.area.width as usize / 2);
     let mut text = full.clone();
     if text.width() > room {
-        if let Some(home) = crate::app::home() {
+        if let Some(home) = crate::store::paths::home() {
             if let Some(rest) = full.strip_prefix(&home) {
                 text = format!("~{rest}");
             }
@@ -452,7 +452,7 @@ fn draw_path(buf: &mut Buffer, app: &App, p: &Palette, y: u16, from: u16, to: u1
     }
     if text.width() > room {
         let sep = std::path::MAIN_SEPARATOR;
-        let parts: Vec<&str> = text.split(crate::app::is_sep).collect();
+        let parts: Vec<&str> = text.split(crate::store::paths::is_sep).collect();
         let mut tail = String::new();
         for part in parts.iter().rev() {
             let next = if tail.is_empty() { part.to_string() } else { format!("{part}{sep}{tail}") };
@@ -481,7 +481,7 @@ pub(crate) fn draw_input(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate
 pub(crate) fn draw_input_at(buf: &mut Buffer, x: u16, y: u16, w: u16, input: &crate::app::Input, p: &Palette) -> ((u16, u16), usize) {
     fill(buf, Rect { x, y, width: w, height: 1 }, p.fg, p.raised);
     let room = w.saturating_sub(2) as usize;
-    let start = crate::domain::buffer::snap_left(&input.text, input.cur.saturating_sub(room));
+    let start = crate::domain::text::snap_left(&input.text, input.cur.saturating_sub(room));
     let sel = input.selection();
     let mut cx = x + 1;
     for (i, _, g) in clusters(&input.text).skip_while(|c| c.0 < start) {
@@ -761,7 +761,7 @@ fn draw_help(buf: &mut Buffer, app: &mut App, p: &Palette) {
 
 fn draw_about(buf: &mut Buffer, app: &mut App, p: &Palette) {
     let version = trf("about.version", &[("v", &env!("CARGO_PKG_VERSION"))]);
-    let settings_dir = crate::store::settings_file::config_dir().map_or_else(String::new, |d| crate::app::contract(&d.to_string_lossy()));
+    let settings_dir = crate::store::paths::config_dir().map_or_else(String::new, |d| crate::store::paths::contract(&d.to_string_lossy()));
     let lines = ["Matrix Editor me", version.as_str(), settings_dir.as_str()];
     let w = lines.iter().map(|l| l.width()).max().unwrap_or(10) as u16 + 8;
     let r = centered(app.layout.area, w, lines.len() as u16 + 4);
@@ -773,7 +773,7 @@ fn draw_about(buf: &mut Buffer, app: &mut App, p: &Palette) {
 }
 
 fn draw_confirm(buf: &mut Buffer, app: &mut App, p: &Palette) {
-    let q = trf("ask.save", &[("name", &app.doc.name())]);
+    let q = trf("ask.save", &[("name", &app.doc_name())]);
     let b = ["button.yes", "button.no", "button.cancel"].map(|k| format!(" {} ", tr(k)));
     draw_question(buf, app, p, &q, &[&b[0], &b[1], &b[2]]);
 }

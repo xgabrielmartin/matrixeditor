@@ -427,7 +427,7 @@ mod caret_block_tests {
         let dir = std::env::temp_dir().join(format!("caret-block-test-{}", std::process::id()));
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let mut app = crate::app::App::new(None);
-        app.caret_shape = crate::app::CaretShape::Block;
+        app.caret_shape = crate::domain::settings::CaretShape::Block;
         app.poke_caret();
         let mut term = Terminal::new(TestBackend::new(80, 24)).unwrap();
         term.draw(|f| crate::ui::draw(f, &mut app)).unwrap();
@@ -471,6 +471,71 @@ mod menu_key_tests {
         press(&mut app, KeyCode::Enter);
         assert!(app.menu.is_none());
         assert_eq!(app.mode, Mode::About);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod settings_tests {
+    #[test]
+    fn matrix_settings_and_rain_colour_load() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("matrixeditor-settings-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("matrixeditor")).unwrap();
+        std::fs::write(dir.join("matrixeditor/settings"), "background=matrix\nmatrix_intensity=6\nmatrix_speed=2\nrain_color=#9f3044\n").unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let app = crate::app::App::new(None);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Matrix);
+        assert_eq!(app.backdrop.kind.name(), "digital rain");
+        assert_eq!((app.backdrop.intensity(), app.backdrop.speed()), (6, 2));
+        assert_eq!(app.backdrop.matrix_color, 0x9f3044);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod write_tests {
+    #[test]
+    fn settings_are_written_only_when_they_change() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("matrixeditor-write-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let file = dir.join("matrixeditor/settings");
+        let mut app = crate::app::App::new(None);
+        app.save_settings();
+        assert!(file.is_file(), "the first save writes the file");
+        std::fs::remove_file(&file).unwrap();
+        app.save_settings();
+        assert!(!file.exists(), "nothing changed, so nothing is written");
+        app.line_numbers = !app.line_numbers;
+        app.save_settings();
+        assert!(file.is_file(), "a change is written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+mod rain_color_tests {
+    #[test]
+    fn rain_colour_is_saved_and_default_comes_back() {
+        let _env = crate::TEST_ENV.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let dir = std::env::temp_dir().join(format!("matrixeditor-rain-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("XDG_CONFIG_HOME", &dir);
+        let file = dir.join("matrixeditor/settings");
+        let mut app = crate::app::App::new(None);
+        assert_eq!(app.backdrop.matrix_color, crate::domain::background::RAIN_DEFAULT);
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_COLORS[2][6]));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=#1f5ad6"));
+        assert_eq!(crate::app::App::new(None).backdrop.matrix_color, 0x1f5ad6);
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_DEFAULT));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=default"));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=rainbow"));
+        assert_eq!(crate::app::App::new(None).backdrop.matrix_color, crate::domain::background::RAIN_RAINBOW);
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_COLORS[2][6]));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
+        assert_eq!(app.backdrop.matrix_color, 0x1f5ad6);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Matrix);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
