@@ -25,7 +25,7 @@ pub fn check() -> Option<String> {
     configs.extend(std::env::var_os("WEZTERM_CONFIG_FILE").map(PathBuf::from));
     configs.extend(std::env::var_os("XDG_CONFIG_HOME").map(|x| PathBuf::from(x).join("wezterm/wezterm.lua")));
     configs.push(home.join(".config/wezterm/wezterm.lua"));
-    let marker = crate::settings::config_dir()?.join("wezterm-checked");
+    let marker = crate::store::settings_file::config_dir()?.join("wezterm-checked");
     check_in(&home, &configs, &marker)
 }
 

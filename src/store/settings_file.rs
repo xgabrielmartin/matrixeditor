@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use crate::app::App;
-use crate::bg::{Kind, LEVELS};
-use crate::doc::Pos;
+use crate::domain::background::{Kind, LEVELS};
+use crate::domain::buffer::Pos;
 
 fn config_base() -> Option<PathBuf> {
     std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| {
@@ -38,11 +38,11 @@ pub fn load(app: &mut App) {
             "line_numbers" => app.line_numbers = v != "false",
             "soft_wrap" => app.soft_wrap = v == "true",
             "theme" => app.theme_name = v.to_string(),
-            "rain_color" => app.backdrop.matrix_color = if v == "rainbow" { crate::bg::RAIN_RAINBOW } else { crate::theme::parse_hex(v).unwrap_or(crate::bg::RAIN_DEFAULT) },
+            "rain_color" => app.backdrop.matrix_color = if v == "rainbow" { crate::domain::background::RAIN_RAINBOW } else { crate::domain::theme::parse_hex(v).unwrap_or(crate::domain::background::RAIN_DEFAULT) },
             "transparent" => app.transparent = v != "false",
             "cursor" => app.caret_shape = crate::app::CaretShape::parse(v).unwrap_or(app.caret_shape),
             "cursor_blink" => app.blink_speed = level().unwrap_or(app.blink_speed),
-            "file_view" => app.file_view = crate::browser::FileView::parse(v).unwrap_or(app.file_view),
+            "file_view" => app.file_view = crate::app::browser::FileView::parse(v).unwrap_or(app.file_view),
             "show_hidden_files" => app.show_hidden = v == "true",
             "language" => app.language = v.to_string(),
             _ => {
@@ -119,8 +119,8 @@ fn render(app: &App) -> String {
             .map(|k| format!("{0}_intensity={1}\n{0}_speed={2}\n", k.key(), b.levels[k.index()].0, b.levels[k.index()].1))
             .collect::<String>(),
         match b.matrix_color {
-            crate::bg::RAIN_DEFAULT => "default".to_string(),
-            crate::bg::RAIN_RAINBOW => "rainbow".to_string(),
+            crate::domain::background::RAIN_DEFAULT => "default".to_string(),
+            crate::domain::background::RAIN_RAINBOW => "rainbow".to_string(),
             c => format!("#{c:06x}"),
         },
         app.line_numbers,
@@ -159,7 +159,7 @@ mod tests {
         std::fs::write(dir.join("matrixeditor/settings"), "background=matrix\nmatrix_intensity=6\nmatrix_speed=2\nrain_color=#9f3044\n").unwrap();
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let app = crate::app::App::new(None);
-        assert_eq!(app.backdrop.kind, crate::bg::Kind::Matrix);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Matrix);
         assert_eq!(app.backdrop.kind.name(), "digital rain");
         assert_eq!((app.backdrop.intensity(), app.backdrop.speed()), (6, 2));
         assert_eq!(app.backdrop.matrix_color, 0x9f3044);
@@ -177,13 +177,13 @@ mod write_tests {
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let file = dir.join("matrixeditor/settings");
         let mut app = crate::app::App::new(None);
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(file.is_file(), "the first save writes the file");
         std::fs::remove_file(&file).unwrap();
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(!file.exists(), "nothing changed, so nothing is written");
         app.line_numbers = !app.line_numbers;
-        crate::settings::save(&mut app);
+        crate::store::settings_file::save(&mut app);
         assert!(file.is_file(), "a change is written");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -191,7 +191,7 @@ mod write_tests {
 
 #[cfg(test)]
 mod place_tests {
-    use crate::doc::Pos;
+    use crate::domain::buffer::Pos;
 
     #[test]
     fn cursor_places_are_remembered_and_only_written_on_change() {
@@ -225,20 +225,20 @@ mod rain_color_tests {
         std::env::set_var("XDG_CONFIG_HOME", &dir);
         let file = dir.join("matrixeditor/settings");
         let mut app = crate::app::App::new(None);
-        assert_eq!(app.backdrop.matrix_color, crate::bg::RAIN_DEFAULT);
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_COLORS[2][6]));
+        assert_eq!(app.backdrop.matrix_color, crate::domain::background::RAIN_DEFAULT);
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_COLORS[2][6]));
         assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=#1f5ad6"));
         assert_eq!(crate::app::App::new(None).backdrop.matrix_color, 0x1f5ad6);
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_DEFAULT));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_DEFAULT));
         assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=default"));
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_RAINBOW));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
         assert!(std::fs::read_to_string(&file).unwrap().contains("rain_color=rainbow"));
-        assert_eq!(crate::app::App::new(None).backdrop.matrix_color, crate::bg::RAIN_RAINBOW);
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_COLORS[2][6]));
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_RAINBOW));
-        app.run(crate::app::Action::RainColor(crate::bg::RAIN_RAINBOW));
+        assert_eq!(crate::app::App::new(None).backdrop.matrix_color, crate::domain::background::RAIN_RAINBOW);
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_COLORS[2][6]));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
+        app.run(crate::app::Action::RainColor(crate::domain::background::RAIN_RAINBOW));
         assert_eq!(app.backdrop.matrix_color, 0x1f5ad6);
-        assert_eq!(app.backdrop.kind, crate::bg::Kind::Matrix);
+        assert_eq!(app.backdrop.kind, crate::domain::background::Kind::Matrix);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

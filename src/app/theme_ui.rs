@@ -2,8 +2,8 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{App, Input, Mode, Target};
 use crate::i18n::{tr, trf};
-use crate::settings;
-use crate::theme::{self, parse_hex, Theme, CATEGORIES};
+use crate::store::settings_file;
+use crate::domain::theme::{self, parse_hex, Theme, CATEGORIES};
 
 #[derive(Default)]
 pub struct Picker {
@@ -121,7 +121,7 @@ impl App {
         self.mode = Mode::Edit;
         let original = self.picker.original.take();
         if keep {
-            settings::save(self);
+            settings_file::save(self);
             self.say(trf("msg.theme", &[("name", &self.theme.name)]));
         } else if let Some(t) = original {
             self.set_theme(t);
@@ -217,7 +217,7 @@ impl App {
                 self.mode = Mode::Edit;
                 self.editor.original = None;
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(trf("msg.saved_theme", &[("name", &self.theme.name)]));
             }
             Err(e) => self.say(trf("msg.cant_save_theme", &[("e", &e)])),
@@ -252,7 +252,7 @@ impl App {
                 self.mode = Mode::Edit;
                 self.set_theme(t);
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(trf("msg.saved_new_theme", &[("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_save_theme", &[("e", &e)])),
@@ -347,7 +347,7 @@ impl App {
             Ok(()) => {
                 self.set_theme(t);
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(trf("msg.renamed_theme", &[("old", &old), ("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_rename_theme", &[("e", &e)])),
@@ -364,7 +364,7 @@ impl App {
             Ok(()) => {
                 self.set_theme(Theme::default_theme());
                 self.reload_themes();
-                settings::save(self);
+                settings_file::save(self);
                 self.say(trf("msg.deleted_theme", &[("name", &name)]));
             }
             Err(e) => self.say(trf("msg.cant_delete_theme", &[("e", &e)])),
