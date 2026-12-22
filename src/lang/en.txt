@@ -196,6 +196,7 @@ msg.cant_save = couldn't save: {e}
 msg.cant_save_name = couldn't save {name}: {e}
 msg.type_line = type a line number
 msg.exists = {name} already exists
+msg.changed_on_disk = {name} changed on disk; save again to overwrite it
 msg.bad_name = {name} isn't a valid file name
 msg.cant_rename = couldn't rename: {e}
 msg.renamed = renamed to {name}

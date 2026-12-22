@@ -196,6 +196,7 @@ msg.cant_save = kunne ikke arkivere: {e}
 msg.cant_save_name = kunne ikke arkivere {name}: {e}
 msg.type_line = skriv et linjenummer
 msg.exists = {name} finnes allerede
+msg.changed_on_disk = {name} er endret på disken; lagre på nytt for å overskrive
 msg.bad_name = {name} er ikke et gyldig filnavn
 msg.cant_rename = kunne ikke gi nytt navn: {e}
 msg.renamed = nytt navn: {name}

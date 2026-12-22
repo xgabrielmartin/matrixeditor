@@ -196,6 +196,7 @@ msg.cant_save = не вдалося зберегти: {e}
 msg.cant_save_name = не вдалося зберегти {name}: {e}
 msg.type_line = введіть номер рядка
 msg.exists = {name} вже існує
+msg.changed_on_disk = {name} змінено на диску; збережіть ще раз, щоб перезаписати
 msg.bad_name = {name} не підходить як назва файлу
 msg.cant_rename = не вдалося перейменувати: {e}
 msg.renamed = перейменовано на {name}

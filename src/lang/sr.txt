@@ -196,6 +196,7 @@ msg.cant_save = није сачувано: {e}
 msg.cant_save_name = {name} није сачувано: {e}
 msg.type_line = унесите број реда
 msg.exists = {name} већ постоји
+msg.changed_on_disk = {name} је промењен на диску; сачувајте поново да бисте га заменили
 msg.bad_name = {name} није важеће име датотеке
 msg.cant_rename = није преименовано: {e}
 msg.renamed = преименовано у {name}

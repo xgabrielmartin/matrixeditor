@@ -196,6 +196,7 @@ msg.cant_save = ذخیره نشد: {e}
 msg.cant_save_name = {name} ذخیره نشد: {e}
 msg.type_line = شماره سطر را بنویسید
 msg.exists = {name} از پیش هست
+msg.changed_on_disk = {name} روی دیسک تغییر کرده است؛ برای بازنویسی دوباره ذخیره کنید
 msg.bad_name = {name} نام پرونده معتبری نیست
 msg.cant_rename = نام تغییر نکرد: {e}
 msg.renamed = نام به {name} تغییر کرد

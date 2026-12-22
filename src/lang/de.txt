@@ -196,6 +196,7 @@ msg.cant_save = konnte nicht sichern: {e}
 msg.cant_save_name = {name} konnte nicht gesichert werden: {e}
 msg.type_line = gib eine Zeilennummer ein
 msg.exists = {name} gibt es schon
+msg.changed_on_disk = {name} wurde auf der Festplatte geändert; zum Überschreiben erneut speichern
 msg.bad_name = {name} ist kein gültiger Dateiname
 msg.cant_rename = konnte nicht umbenennen: {e}
 msg.renamed = umbenannt in {name}

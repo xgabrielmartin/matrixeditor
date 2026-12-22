@@ -196,6 +196,7 @@ msg.cant_save = ei voitu tallentaa: {e}
 msg.cant_save_name = kohdetta {name} ei voitu tallentaa: {e}
 msg.type_line = kirjoita rivinumero
 msg.exists = {name} on jo olemassa
+msg.changed_on_disk = {name} on muuttunut levyllä; korvaa se tallentamalla uudelleen
 msg.bad_name = {name} ei kelpaa tiedostonimeksi
 msg.cant_rename = ei voitu nimetä uudelleen: {e}
 msg.renamed = uusi nimi: {name}

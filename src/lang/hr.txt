@@ -196,6 +196,7 @@ msg.cant_save = nije spremljeno: {e}
 msg.cant_save_name = {name} nije spremljeno: {e}
 msg.type_line = upišite broj retka
 msg.exists = {name} već postoji
+msg.changed_on_disk = {name} je promijenjen na disku; spremite ponovno za prepisivanje
 msg.bad_name = {name} nije valjan naziv datoteke
 msg.cant_rename = nije preimenovano: {e}
 msg.renamed = preimenovano u {name}

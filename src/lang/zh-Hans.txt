@@ -196,6 +196,7 @@ msg.cant_save = 无法存储：{e}
 msg.cant_save_name = 无法存储 {name}：{e}
 msg.type_line = 请输入行号
 msg.exists = {name} 已存在
+msg.changed_on_disk = {name} 在磁盘上已更改；再次保存即可覆盖
 msg.bad_name = {name} 不是有效的文件名
 msg.cant_rename = 无法重命名：{e}
 msg.renamed = 已重命名为 {name}

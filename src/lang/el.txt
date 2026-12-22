@@ -196,6 +196,7 @@ msg.cant_save = αδυναμία αποθήκευσης: {e}
 msg.cant_save_name = αδυναμία αποθήκευσης {name}: {e}
 msg.type_line = πληκτρολογήστε αριθμό γραμμής
 msg.exists = το {name} υπάρχει ήδη
+msg.changed_on_disk = Το {name} άλλαξε στον δίσκο· αποθηκεύστε ξανά για αντικατάσταση
 msg.bad_name = το {name} δεν είναι έγκυρο όνομα αρχείου
 msg.cant_rename = αδυναμία μετονομασίας: {e}
 msg.renamed = μετονομάστηκε σε {name}

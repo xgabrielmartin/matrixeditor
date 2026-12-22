@@ -196,6 +196,7 @@ msg.cant_save = nu s-a putut salva: {e}
 msg.cant_save_name = {name} nu a putut fi salvat: {e}
 msg.type_line = tastați un număr de rând
 msg.exists = {name} există deja
+msg.changed_on_disk = {name} s-a modificat pe disc; salvați din nou pentru a-l suprascrie
 msg.bad_name = {name} nu este un nume de fișier valid
 msg.cant_rename = nu s-a putut redenumi: {e}
 msg.renamed = redenumit {name}

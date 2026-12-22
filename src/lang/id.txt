@@ -196,6 +196,7 @@ msg.cant_save = tidak dapat menyimpan: {e}
 msg.cant_save_name = tidak dapat menyimpan {name}: {e}
 msg.type_line = ketik nomor baris
 msg.exists = {name} sudah ada
+msg.changed_on_disk = {name} berubah di disk; simpan lagi untuk menimpanya
 msg.bad_name = {name} bukan nama berkas yang sah
 msg.cant_rename = tidak dapat mengubah nama: {e}
 msg.renamed = nama diubah menjadi {name}

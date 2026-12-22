@@ -196,6 +196,7 @@ msg.cant_save = ei saanud salvestada: {e}
 msg.cant_save_name = {name} ei saanud salvestada: {e}
 msg.type_line = kirjuta reanumber
 msg.exists = {name} on juba olemas
+msg.changed_on_disk = {name} on kettal muutunud; ülekirjutamiseks salvesta uuesti
 msg.bad_name = {name} ei ole sobiv failinimi
 msg.cant_rename = ei saanud ümber nimetada: {e}
 msg.renamed = uus nimi: {name}

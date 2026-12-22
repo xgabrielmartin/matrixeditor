@@ -196,6 +196,7 @@ msg.cant_save = nem sikerült menteni: {e}
 msg.cant_save_name = nem sikerült menteni: {name}: {e}
 msg.type_line = írjon be egy sorszámot
 msg.exists = {name} már létezik
+msg.changed_on_disk = {name} megváltozott a lemezen; a felülíráshoz mentse újra
 msg.bad_name = {name} nem érvényes fájlnév
 msg.cant_rename = nem sikerült átnevezni: {e}
 msg.renamed = új név: {name}

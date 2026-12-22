@@ -61,3 +61,4 @@ msg.not_found = «{text}» não encontrado
 msg.wrapped = a procura recomeçou do início
 msg.wez_font = A chuva precisa do tipo de letra '{font}' na sua configuração do WezTerm (ver README)
 msg.wez_wrote = ~/.wezterm.lua criado para a chuva aparecer: reinicie o WezTerm
+msg.changed_on_disk = {name} mudou no disco; guarde de novo para substituir

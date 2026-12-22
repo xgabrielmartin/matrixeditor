@@ -196,6 +196,7 @@ msg.cant_save = kon niet bewaren: {e}
 msg.cant_save_name = kon {name} niet bewaren: {e}
 msg.type_line = typ een regelnummer
 msg.exists = {name} bestaat al
+msg.changed_on_disk = {name} is op de schijf gewijzigd; bewaar opnieuw om te overschrijven
 msg.bad_name = {name} is geen geldige bestandsnaam
 msg.cant_rename = kon niet hernoemen: {e}
 msg.renamed = hernoemd naar {name}

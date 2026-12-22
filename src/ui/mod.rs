@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::app::{menus, meter_label, App, Layout, Meter, Mode, NameBox, PromptKind, StatusField, Target};
 use crate::i18n::{tr, trf};
 use crate::domain::background::LEVELS;
-use crate::domain::text::{cluster_width, clusters, display_col, TAB};
+use crate::domain::text::{cluster_width, clusters, display_col, display_col_before, TAB};
 use unicode_segmentation::UnicodeSegmentation;
 use crate::domain::theme::Colors;
 
@@ -283,20 +283,28 @@ fn draw_text(buf: &mut Buffer, app: &mut App, p: &Palette, layer: &[crate::domai
             }
         }
         if text_from < text_to && text_to != usize::MAX {
-            let (first, last) = (display_col(line, text_from), display_col(line, text_to));
-            let char_at = |d: usize| {
-                let mut at = 0;
-                for (i, _, g) in clusters(line) {
-                    let w = if g == "\t" { TAB - at % TAB } else { cluster_width(g) };
-                    if d < at + w {
-                        return i;
+            let first = display_col(line, text_from);
+            let mut margin = Vec::new();
+            let mut at = 0;
+            for (i, c) in line.chars().take(text_from).enumerate() {
+                let end = if c == '\t' { at + TAB - at % TAB } else { at + 1 };
+                margin.extend((at.max(first.saturating_sub(3))..end).map(|d| (i, d)));
+                at = end;
+            }
+            let (rest, from) = if text_to >= c0 { (&line[b0..], (c0, d0)) } else { (line.as_str(), (0, 0)) };
+            if let Some(last) = display_col_before(rest, from, text_to, right) {
+                let tail = line[line.trim_end_matches(is_blank).len()..].chars().chain(std::iter::repeat(' '));
+                let mut at = last;
+                for (i, c) in (text_to..).zip(tail) {
+                    if at >= last + 3 {
+                        break;
                     }
-                    at += w;
+                    let end = if c == '\t' { at + TAB - at % TAB } else { at + 1 };
+                    margin.extend((at..end.min(last + 3)).map(|d| (i, d)));
+                    at = end;
                 }
-                line.chars().count() + (d - at)
-            };
-            for d in (first.saturating_sub(3)..first).chain(last..last + 3) {
-                let i = char_at(d);
+            }
+            for (i, d) in margin {
                 let marked = (i >= sel_from && i < sel_to) || found.iter().any(|&(s, e)| i >= s && i < e);
                 if !marked && i >= c0 && (i < c1 || last_row) && d >= shift && d < right {
                     set(buf, text.x + (d - shift) as u16, y, ' ', p.fg, p.bg);
@@ -674,7 +682,7 @@ fn draw_lines_box(buf: &mut Buffer, app: &mut App, p: &Palette, title: &str, lin
     let r = centered(app.layout.area, w, lines.len() as u16 + 4);
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
-    put(buf, r.x + (r.width - title.width() as u16) / 2, r.y, title, p.fg, p.panel, r.width);
+    put(buf, r.x + r.width.saturating_sub(title.width() as u16) / 2, r.y, title, p.fg, p.panel, r.width);
     let key_w = lines.iter().map(|(a, _)| a.width()).max().unwrap_or(0) as u16;
     for (i, (k, v)) in lines.iter().enumerate() {
         let y = r.y + 2 + i as u16;
@@ -728,18 +736,38 @@ fn draw_about(buf: &mut Buffer, app: &mut App, p: &Palette) {
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
     for (k, l) in lines.iter().enumerate() {
-        put(buf, r.x + (r.width - l.width() as u16) / 2, r.y + 2 + k as u16, l, p.fg, p.panel, r.width - 2);
+        put(buf, r.x + r.width.saturating_sub(l.width() as u16) / 2, r.y + 2 + k as u16, l, p.fg, p.panel, r.width - 2);
     }
 }
 
+fn fit_name(width: u16, name: &str, ask: impl Fn(&str) -> String) -> String {
+    let full = ask(name);
+    let room = (width as usize).saturating_sub(4);
+    if full.width() <= room {
+        return full;
+    }
+    let mut spare = room.saturating_sub(ask("…").width());
+    let mut kept = String::new();
+    for (_, _, g) in clusters(name) {
+        let w = cluster_width(g);
+        if w > spare {
+            break;
+        }
+        spare -= w;
+        kept.push_str(g);
+    }
+    kept.push('…');
+    ask(&kept)
+}
+
 fn draw_confirm(buf: &mut Buffer, app: &mut App, p: &Palette) {
-    let q = trf("ask.save", &[("name", &app.doc_name())]);
+    let q = fit_name(app.layout.area.width, &app.doc_name(), |n| trf("ask.save", &[("name", &n)]));
     let b = ["button.yes", "button.no", "button.cancel"].map(|k| format!(" {} ", tr(k)));
     draw_question(buf, app, p, &q, &[&b[0], &b[1], &b[2]]);
 }
 
 fn draw_confirm_delete(buf: &mut Buffer, app: &mut App, p: &Palette) {
-    let q = trf("ask.delete_theme", &[("name", &app.theme.name)]);
+    let q = fit_name(app.layout.area.width, &app.theme.name, |n| trf("ask.delete_theme", &[("name", &n)]));
     let b = ["button.delete", "button.cancel"].map(|k| format!(" {} ", tr(k)));
     draw_question(buf, app, p, &q, &[&b[0], &b[1]]);
 }
@@ -750,8 +778,8 @@ fn draw_question(buf: &mut Buffer, app: &mut App, p: &Palette, q: &str, buttons:
     let r = centered(app.layout.area, w, 7);
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
-    put(buf, r.x + (r.width - q.width() as u16) / 2, r.y + 2, q, p.fg, p.panel, r.width - 2);
-    let mut x = r.x + (r.width - bw) / 2 + 1;
+    put(buf, r.x + r.width.saturating_sub(q.width() as u16) / 2, r.y + 2, q, p.fg, p.panel, r.width - 2);
+    let mut x = r.x + r.width.saturating_sub(bw) / 2 + 1;
     for (i, b) in buttons.iter().enumerate() {
         let hot = app.hover == Some(Target::Button(i)) || app.dialog_focus == i;
         let (fg, bg) = if hot { (p.accent_fg, p.accent) } else { (p.fg, p.raised) };
@@ -775,7 +803,7 @@ fn draw_picker(buf: &mut Buffer, app: &mut App, p: &Palette) -> (u16, u16) {
     frame_box(buf, r, p);
     app.hits.push((r, Target::Dialog));
     let title = format!(" {} ", tr("picker.title"));
-    put(buf, r.x + (r.width - title.width() as u16) / 2, r.y, &title, p.fg, p.panel, r.width);
+    put(buf, r.x + r.width.saturating_sub(title.width() as u16) / 2, r.y, &title, p.fg, p.panel, r.width);
     let (ix, iw) = (r.x + 2, r.width - 4);
     let search = format!("{} ", tr("picker.search"));
     let sw = search.width() as u16;

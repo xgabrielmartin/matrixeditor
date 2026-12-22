@@ -196,6 +196,7 @@ msg.cant_save = no s’ha pogut desar: {e}
 msg.cant_save_name = no s’ha pogut desar {name}: {e}
 msg.type_line = escriviu un número de línia
 msg.exists = {name} ja existeix
+msg.changed_on_disk = {name} ha canviat al disc; deseu-lo de nou per sobreescriure'l
 msg.bad_name = {name} no és un nom de fitxer vàlid
 msg.cant_rename = no s’ha pogut canviar el nom: {e}
 msg.renamed = ara es diu {name}

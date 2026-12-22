@@ -196,6 +196,7 @@ msg.cant_save = nepodarilo sa uložiť: {e}
 msg.cant_save_name = {name} sa nepodarilo uložiť: {e}
 msg.type_line = zadajte číslo riadka
 msg.exists = {name} už existuje
+msg.changed_on_disk = {name} sa na disku zmenil; ďalším uložením ho prepíšete
 msg.bad_name = {name} nie je platný názov súboru
 msg.cant_rename = nepodarilo sa premenovať: {e}
 msg.renamed = premenované na {name}

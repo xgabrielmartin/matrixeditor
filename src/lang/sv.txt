@@ -196,6 +196,7 @@ msg.cant_save = kunde inte spara: {e}
 msg.cant_save_name = kunde inte spara {name}: {e}
 msg.type_line = skriv ett radnummer
 msg.exists = {name} finns redan
+msg.changed_on_disk = {name} har ändrats på disken; spara igen för att skriva över
 msg.bad_name = {name} är inget giltigt filnamn
 msg.cant_rename = kunde inte byta namn: {e}
 msg.renamed = bytte namn till {name}

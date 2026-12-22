@@ -196,6 +196,7 @@ msg.cant_save = kunne ikke gemme: {e}
 msg.cant_save_name = kunne ikke gemme {name}: {e}
 msg.type_line = skriv et linjenummer
 msg.exists = {name} findes allerede
+msg.changed_on_disk = {name} er ændret på disken; gem igen for at overskrive
 msg.bad_name = {name} er ikke et gyldigt filnavn
 msg.cant_rename = kunne ikke omdøbe: {e}
 msg.renamed = omdøbt til {name}

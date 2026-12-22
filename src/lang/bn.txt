@@ -196,6 +196,7 @@ msg.cant_save = সংরক্ষণ করা গেল না: {e}
 msg.cant_save_name = {name} সংরক্ষণ করা গেল না: {e}
 msg.type_line = একটি লাইন নম্বর লিখুন
 msg.exists = {name} আগেই আছে
+msg.changed_on_disk = ডিস্কে {name} বদলে গেছে; ওভাররাইট করতে আবার সেভ করুন
 msg.bad_name = {name} বৈধ ফাইলের নাম নয়
 msg.cant_rename = নাম বদলানো গেল না: {e}
 msg.renamed = নাম বদলে {name} হলো

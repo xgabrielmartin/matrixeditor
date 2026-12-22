@@ -196,6 +196,7 @@ msg.cant_save = ni mogoče shraniti: {e}
 msg.cant_save_name = {name} ni mogoče shraniti: {e}
 msg.type_line = vnesite številko vrstice
 msg.exists = {name} že obstaja
+msg.changed_on_disk = {name} se je na disku spremenila; shranite znova, da jo prepišete
 msg.bad_name = {name} ni veljavno ime datoteke
 msg.cant_rename = ni mogoče preimenovati: {e}
 msg.renamed = preimenovano v {name}

@@ -196,6 +196,7 @@ msg.cant_save = 保存できません: {e}
 msg.cant_save_name = {name} を保存できません: {e}
 msg.type_line = 行番号を入力してください
 msg.exists = {name} はすでにあります
+msg.changed_on_disk = {name} はディスク上で変更されています。上書きするにはもう一度保存してください
 msg.bad_name = {name} はファイル名として使えません
 msg.cant_rename = 名前を変更できません: {e}
 msg.renamed = {name} に名前を変更しました

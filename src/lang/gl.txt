@@ -196,6 +196,7 @@ msg.cant_save = non se puido gardar: {e}
 msg.cant_save_name = non se puido gardar {name}: {e}
 msg.type_line = escribe un número de liña
 msg.exists = {name} xa existe
+msg.changed_on_disk = {name} cambiou no disco; garda outra vez para sobrescribilo
 msg.bad_name = {name} non é un nome de ficheiro válido
 msg.cant_rename = non se puido renomear: {e}
 msg.renamed = renomeado como {name}

@@ -196,6 +196,7 @@ msg.cant_save = impossibile salvare: {e}
 msg.cant_save_name = impossibile salvare {name}: {e}
 msg.type_line = scrivi un numero di riga
 msg.exists = {name} esiste già
+msg.changed_on_disk = {name} è cambiato sul disco; salva di nuovo per sovrascriverlo
 msg.bad_name = {name} non è un nome di file valido
 msg.cant_rename = impossibile rinominare: {e}
 msg.renamed = rinominato in {name}

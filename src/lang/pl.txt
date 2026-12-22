@@ -196,6 +196,7 @@ msg.cant_save = nie udało się zachować: {e}
 msg.cant_save_name = nie udało się zachować {name}: {e}
 msg.type_line = wpisz numer wiersza
 msg.exists = {name} już istnieje
+msg.changed_on_disk = Plik {name} zmienił się na dysku; zapisz ponownie, aby go nadpisać
 msg.bad_name = {name} nie jest poprawną nazwą pliku
 msg.cant_rename = nie udało się zmienić nazwy: {e}
 msg.renamed = zmieniono nazwę na {name}

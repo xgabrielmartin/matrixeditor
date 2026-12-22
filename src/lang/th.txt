@@ -196,6 +196,7 @@ msg.cant_save = บันทึกไม่ได้: {e}
 msg.cant_save_name = บันทึก {name} ไม่ได้: {e}
 msg.type_line = พิมพ์เลขบรรทัด
 msg.exists = มี {name} อยู่แล้ว
+msg.changed_on_disk = {name} บนดิสก์มีการเปลี่ยนแปลง บันทึกอีกครั้งเพื่อเขียนทับ
 msg.bad_name = {name} ไม่ใช่ชื่อไฟล์ที่ใช้ได้
 msg.cant_rename = เปลี่ยนชื่อไม่ได้: {e}
 msg.renamed = เปลี่ยนชื่อเป็น {name} แล้ว

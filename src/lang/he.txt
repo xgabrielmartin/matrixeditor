@@ -196,6 +196,7 @@ msg.cant_save = לא ניתן לשמור: {e}
 msg.cant_save_name = לא ניתן לשמור את {name}: {e}
 msg.type_line = הקלידו מספר שורה
 msg.exists = {name} כבר קיים
+msg.changed_on_disk = {name} השתנה בדיסק; שמרו שוב כדי לדרוס אותו
 msg.bad_name = {name} אינו שם קובץ תקין
 msg.cant_rename = לא ניתן לשנות שם: {e}
 msg.renamed = השם שונה ל־{name}

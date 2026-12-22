@@ -196,6 +196,7 @@ msg.cant_save = ezin izan da gorde: {e}
 msg.cant_save_name = ezin izan da {name} gorde: {e}
 msg.type_line = idatzi lerro-zenbaki bat
 msg.exists = {name} badago lehendik
+msg.changed_on_disk = {name} aldatu egin da diskoan; gorde berriro gainidazteko
 msg.bad_name = {name} ez da fitxategi-izen baliozkoa
 msg.cant_rename = ezin izan da izena aldatu: {e}
 msg.renamed = izen berria: {name}

@@ -196,6 +196,7 @@ msg.cant_save = nepavyko įrašyti: {e}
 msg.cant_save_name = nepavyko įrašyti {name}: {e}
 msg.type_line = įveskite eilutės numerį
 msg.exists = {name} jau yra
+msg.changed_on_disk = {name} pasikeitė diske; įrašykite dar kartą, kad perrašytumėte
 msg.bad_name = {name} nėra tinkamas failo vardas
 msg.cant_rename = nepavyko pervadinti: {e}
 msg.renamed = pervadinta į {name}

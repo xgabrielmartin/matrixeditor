@@ -196,6 +196,7 @@ msg.cant_save = تعذر الحفظ: {e}
 msg.cant_save_name = تعذر حفظ {name}: {e}
 msg.type_line = اكتب رقم سطر
 msg.exists = {name} موجود بالفعل
+msg.changed_on_disk = تغيّر {name} على القرص؛ احفظ مرة أخرى للكتابة فوقه
 msg.bad_name = {name} ليس اسم ملف صالحًا
 msg.cant_rename = تعذرت إعادة التسمية: {e}
 msg.renamed = تمت إعادة التسمية إلى {name}

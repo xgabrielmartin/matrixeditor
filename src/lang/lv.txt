@@ -196,6 +196,7 @@ msg.cant_save = neizdevās saglabāt: {e}
 msg.cant_save_name = neizdevās saglabāt {name}: {e}
 msg.type_line = ievadiet rindas numuru
 msg.exists = {name} jau pastāv
+msg.changed_on_disk = {name} diskā ir mainīts; saglabājiet vēlreiz, lai pārrakstītu
 msg.bad_name = {name} nav derīgs faila nosaukums
 msg.cant_rename = neizdevās pārdēvēt: {e}
 msg.renamed = pārdēvēts par {name}

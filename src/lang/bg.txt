@@ -196,6 +196,7 @@ msg.cant_save = не може да се запише: {e}
 msg.cant_save_name = {name} не може да се запише: {e}
 msg.type_line = въведете номер на ред
 msg.exists = {name} вече съществува
+msg.changed_on_disk = {name} е променен на диска; запишете отново, за да го презапишете
 msg.bad_name = {name} не е валидно име на файл
 msg.cant_rename = не може да се преименува: {e}
 msg.renamed = преименуван на {name}

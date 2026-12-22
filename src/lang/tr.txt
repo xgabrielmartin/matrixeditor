@@ -196,6 +196,7 @@ msg.cant_save = kaydedilemedi: {e}
 msg.cant_save_name = {name} kaydedilemedi: {e}
 msg.type_line = bir satır numarası yazın
 msg.exists = {name} zaten var
+msg.changed_on_disk = {name} diskte değişti; üzerine yazmak için yeniden kaydedin
 msg.bad_name = {name} geçerli bir dosya adı değil
 msg.cant_rename = yeniden adlandırılamadı: {e}
 msg.renamed = {name} olarak yeniden adlandırıldı

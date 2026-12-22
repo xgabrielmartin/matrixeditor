@@ -196,6 +196,7 @@ msg.cant_save = không lưu được: {e}
 msg.cant_save_name = không lưu được {name}: {e}
 msg.type_line = gõ số dòng
 msg.exists = {name} đã tồn tại
+msg.changed_on_disk = {name} đã thay đổi trên đĩa; lưu lại lần nữa để ghi đè
 msg.bad_name = {name} không phải tên tệp hợp lệ
 msg.cant_rename = không đổi tên được: {e}
 msg.renamed = đã đổi tên thành {name}
