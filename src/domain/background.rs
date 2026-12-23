@@ -200,7 +200,7 @@ fn matrix_chars() -> Vec<char> {
     v
 }
 
-const MATRIX_FADE: f32 = 0.95;
+const MATRIX_FADE: f32 = 0.93;
 const MATRIX_STEPS_PER_SEC: f32 = 24.0;
 const MATRIX_RESET: f32 = 0.975;
 const HEAD_LIFT: f32 = 0.5;
@@ -318,7 +318,7 @@ mod tests {
         m.step();
         assert!(m.cells[..10].iter().all(|c| c.1 == 1.0));
         m.step();
-        assert!(m.cells[..10].iter().all(|c| (c.1 - 0.95).abs() < 1e-6));
+        assert!(m.cells[..10].iter().all(|c| (c.1 - MATRIX_FADE).abs() < 1e-6));
         assert!(m.cells[10..20].iter().all(|c| c.1 == 1.0));
     }
 
