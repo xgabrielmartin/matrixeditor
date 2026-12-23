@@ -200,7 +200,7 @@ fn matrix_chars() -> Vec<char> {
     v
 }
 
-const MATRIX_FADE: f32 = 0.93;
+const MATRIX_FADE: f32 = 0.922;
 const MATRIX_STEPS_PER_SEC: f32 = 24.0;
 const MATRIX_RESET: f32 = 0.975;
 const HEAD_LIFT: f32 = 0.5;
@@ -232,7 +232,7 @@ impl Matrix {
         self.cols = cols;
         self.rows = rows;
         self.cells = cells;
-        self.drops = (0..cols).map(|i| old.get(i).copied().unwrap_or_else(|| -(self.rng.below(100) as i32))).collect();
+        self.drops = (0..cols).map(|i| old.get(i).copied().unwrap_or_else(|| self.rng.below(rows + 100) as i32 - (rows / 2) as i32)).collect();
         let hues = std::mem::take(&mut self.hues);
         self.hues = (0..cols).map(|i| hues.get(i).copied().unwrap_or((i % RAINBOW_LEN) as u8)).collect();
     }
@@ -251,12 +251,17 @@ impl Matrix {
                 self.cells[d as usize * self.cols + i] = (ch, 1.0, self.hues[i]);
             }
             if d >= 0 && d as usize >= self.rows && self.rng.f() > MATRIX_RESET {
-                self.drops[i] = 0;
+                self.drops[i] = self.entry_row();
                 self.next_hue(i);
             } else {
                 self.drops[i] += 1;
             }
         }
+    }
+
+    fn entry_row(&mut self) -> i32 {
+        let above = self.rows / 2;
+        self.rng.below((self.rows + above).max(1)) as i32 - above as i32
     }
 
     fn next_hue(&mut self, i: usize) {
@@ -399,6 +404,28 @@ mod tests {
         m.paint(0, RAIN_DEFAULT, 1.0, &mut out);
         assert_eq!(out[2 * 4].fg, mix(RAIN_DEFAULT, 0xffffff, HEAD_LIFT));
         assert_eq!(out[0].fg & 0xff00ff, 0, "the trail stays pure green");
+    }
+
+    #[test]
+    fn streams_start_at_random_heights() {
+        let mut m = Matrix::new(7);
+        m.resize(40, 30);
+        let mut starts = std::collections::HashSet::new();
+        for _ in 0..2000 {
+            let before = m.drops.clone();
+            m.step();
+            starts.extend(m.drops.iter().zip(&before).filter(|(now, was)| now < was).map(|(now, _)| (*now).max(0)));
+        }
+        assert_eq!(starts.len(), 30, "every row starts a stream");
+    }
+
+    #[test]
+    fn a_window_without_room_for_rain_does_not_panic() {
+        let mut m = Matrix::new(7);
+        m.resize(4, 0);
+        for _ in 0..500 {
+            m.step();
+        }
     }
 
     #[test]
