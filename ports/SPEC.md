@@ -118,12 +118,14 @@ slots 2950..2999 : symbols[i % 13]   for i = 0..49
   of the stream that drew it.
 * `hues[x]`: the current stream colour of column `x` (Rainbow Rain).
 * `acc`: fractional steps not yet taken.
+* `rained`: seconds of rain so far, starting at 0.
 
 ### Resize (also the start: a new rain is a 0 x 0 rain resized)
 
 Cells where old and new sizes overlap are kept; others are empty. Then for
 `x = 0 .. cols-1` in order: `drops[x]` keeps its old value if column `x`
-existed, else becomes `-below(100)`. `hues[x]` keeps its old value, else
+existed and that value is below the old `rows`, else becomes the new `rows`
+(the column waits for its next stream). `hues[x]` keeps its old value, else
 becomes `x % 36`.
 
 ### Step
@@ -133,11 +135,14 @@ becomes `x % 36`.
    than 2%).
 2. For `x = 0 .. cols-1` in order, with `d = drops[x]`:
    * if `0 <= d < rows`: `cells[d][x] = { pick, 0, hues[x] }`;
-   * then, if `d >= rows` and `rand() > 0.975`: `drops[x] = 0` and the column
+   * then, if `d >= rows` and `rand() > 0.975`: `drops[x] = entry row` and the column
      takes its next hue (below); otherwise `drops[x] = d + 1`.
 
-   `rand()` is only called when `d >= rows`. A new stream starts on row 0,
-   so the first line of text gets rain too.
+   `rand()` is only called when `d >= rows`.
+
+**Entry row**: 0 while `rained < 7.5`, so the rain starts from the top. After
+that, with `above = floor(rows / 2)`, it is `below(rows + above) - above`: two
+thirds of new streams start at a random row and the rest enter from the top.
 
 **Next hue** for column `x`: starting from `hues[x]`, keep adding 1 (mod 36)
 until the value differs from both neighbours' current hues (`hues[x-1]`,
@@ -147,6 +152,7 @@ until the value differs from both neighbours' current hues (`hues[x-1]`,
 
 ```
 SPEED_RAIN = 0.10, 0.15, 0.225, 0.30, 0.40, 0.55, 0.70, 0.90, 1.15, 1.55
+rained = rained + min(dt, 0.25)
 d   = min(dt, 0.25) * SPEED_RAIN[level]
 acc = acc + d * 24
 n = 0

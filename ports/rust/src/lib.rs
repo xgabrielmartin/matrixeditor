@@ -83,6 +83,7 @@ pub struct Rain {
     cells: Vec<Glyph>,
     hues: Vec<u8>,
     acc: f64,
+    rained: f64,
     pick: Vec<char>,
     fade: Vec<f64>,
 }
@@ -102,6 +103,7 @@ impl Rain {
             cells: Vec::new(),
             hues: Vec::new(),
             acc: 0.0,
+            rained: 0.0,
             pick: pick_table(),
             fade,
         }
@@ -132,10 +134,10 @@ impl Rain {
         let mut hues = Vec::with_capacity(cols);
         for x in 0..cols {
             if x < self.cols {
-                drops.push(self.drops[x]);
+                drops.push(if self.drops[x] < self.rows as i64 { self.drops[x] } else { rows as i64 });
                 hues.push(self.hues[x]);
             } else {
-                drops.push(-(self.below(100) as i64));
+                drops.push(rows as i64);
                 hues.push((x % 36) as u8);
             }
         }
@@ -159,6 +161,14 @@ impl Rain {
         self.hues[x] = h;
     }
 
+    fn entry_row(&mut self) -> i64 {
+        if self.rained < 7.5 {
+            return 0;
+        }
+        let above = self.rows / 2;
+        self.below(self.rows + above) as i64 - above as i64
+    }
+
     fn step(&mut self) {
         for g in &mut self.cells {
             if g.age >= 0 {
@@ -177,7 +187,7 @@ impl Rain {
                 self.cells[d as usize * self.cols + x] = Glyph { ch, age: 0, hue: self.hues[x] };
             }
             if d >= rows && self.rand() > 0.975 {
-                self.drops[x] = 0;
+                self.drops[x] = self.entry_row();
                 self.next_hue(x);
             } else {
                 self.drops[x] = d + 1;
@@ -186,6 +196,7 @@ impl Rain {
     }
 
     pub fn advance(&mut self, dt: f64, speed_level: u8) -> bool {
+        self.rained += dt.min(0.25);
         self.acc += dt.min(0.25) * SPEED_RAIN[level_index(speed_level)] * 24.0;
         let mut n = 0;
         while self.acc >= 1.0 && n < 8 {

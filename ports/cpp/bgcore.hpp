@@ -122,7 +122,7 @@ public:
     int cols() const { return cols_; }
     int rows() const { return rows_; }
 
-    // Keeps what overlaps; new columns get a drop somewhere above the screen.
+    // Keeps what overlaps; new columns wait for their first stream.
     void resize(int cols, int rows) {
         cols = std::max(cols, 0);
         rows = std::max(rows, 0);
@@ -133,7 +133,7 @@ public:
         std::vector<uint8_t> hues(cols);
         // Columns in order, so the random stream is used the same everywhere.
         for (int x = 0; x < cols; x++) {
-            drops[x] = x < cols_ ? drops_[x] : -below(100);
+            drops[x] = x < cols_ && drops_[x] < rows_ ? drops_[x] : rows;
             hues[x] = x < cols_ ? hues_[x] : static_cast<uint8_t>(x % 36);
         }
         cells_ = std::move(cells);
@@ -146,6 +146,7 @@ public:
     // dt: wall seconds since the last call. True when the rain moved.
     bool advance(double dt, int speed_level) {
         static constexpr std::array<double, LEVELS> SPEED{0.10, 0.15, 0.225, 0.30, 0.40, 0.55, 0.70, 0.90, 1.15, 1.55};
+        rained_ += std::min(dt, 0.25);
         acc_ += std::min(dt, 0.25) * SPEED[detail::level_index(speed_level)] * 24.0;
         int n = 0;
         while (acc_ >= 1.0 && n < 8) {
@@ -223,17 +224,24 @@ private:
     double rand() { return hash01(seed_, counter_++, 7); }
     int below(int k) { return static_cast<int>(std::floor(rand() * k)); }
 
+    // Where a new stream starts: the top at first, later anywhere.
+    int entry_row() {
+        if (rained_ < 7.5) return 0;
+        int above = rows_ / 2;
+        return below(rows_ + above) - above;
+    }
+
     void step() {
         // 1. Everything fades; glyphs past 2% are gone.
         for (Glyph& g : cells_)
             if (g.age >= 0 && ++g.age >= GONE) g.age = -1;
         // 2. Every drop lands a glyph and moves down; one past the bottom may
-        // start again on row 0, the first line of text.
+        // start again.
         for (int x = 0; x < cols_; x++) {
             int d = drops_[x];
             if (d >= 0 && d < rows_) cells_[d * cols_ + x] = Glyph{tables().pick[below(SLOTS)], 0, hues_[x]};
             if (d >= rows_ && rand() > 0.975) {
-                drops_[x] = 0;
+                drops_[x] = entry_row();
                 next_hue(x);
             } else {
                 drops_[x] = d + 1;
@@ -256,7 +264,7 @@ private:
     std::vector<int> drops_;
     std::vector<Glyph> cells_;
     std::vector<uint8_t> hues_;
-    double acc_ = 0.0;
+    double acc_ = 0.0, rained_ = 0.0;
 };
 
 // ================================================================ line rule

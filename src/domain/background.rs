@@ -164,10 +164,11 @@ impl Backdrop {
     }
 
     pub(crate) fn advance(&mut self, dt: f32) -> bool {
-        let dt = dt.min(0.25) * speed(self.speed());
+        let dt = dt.min(0.25);
+        let speed = speed(self.speed());
         let changed = match self.kind {
             Kind::Off => false,
-            Kind::Matrix => self.matrix.advance(dt),
+            Kind::Matrix => self.matrix.advance(dt, speed),
         };
         if changed {
             self.stamp += 1;
@@ -203,6 +204,7 @@ fn matrix_chars() -> Vec<char> {
 const MATRIX_FADE: f32 = 0.922;
 const MATRIX_STEPS_PER_SEC: f32 = 24.0;
 const MATRIX_RESET: f32 = 0.975;
+const MATRIX_TOP_ONLY_SECS: f32 = 7.5;
 const HEAD_LIFT: f32 = 0.5;
 
 struct Matrix {
@@ -213,12 +215,13 @@ struct Matrix {
     hues: Vec<u8>,
     chars: Vec<char>,
     acc: f32,
+    rained: f32,
     rng: Rng,
 }
 
 impl Matrix {
     fn new(seed: u64) -> Matrix {
-        Matrix { cols: 0, rows: 0, drops: Vec::new(), cells: Vec::new(), hues: Vec::new(), chars: matrix_chars(), acc: 0.0, rng: Rng::new(seed ^ 0x6d61_7472) }
+        Matrix { cols: 0, rows: 0, drops: Vec::new(), cells: Vec::new(), hues: Vec::new(), chars: matrix_chars(), acc: 0.0, rained: 0.0, rng: Rng::new(seed ^ 0x6d61_7472) }
     }
 
     fn resize(&mut self, cols: usize, rows: usize) {
@@ -229,10 +232,11 @@ impl Matrix {
                 cells[y * cols + x] = self.cells[y * self.cols + x];
             }
         }
+        let falling = |&d: &i32| d < self.rows as i32;
+        self.drops = (0..cols).map(|i| old.get(i).copied().filter(falling).unwrap_or(rows as i32)).collect();
         self.cols = cols;
         self.rows = rows;
         self.cells = cells;
-        self.drops = (0..cols).map(|i| old.get(i).copied().unwrap_or_else(|| self.rng.below(rows + 100) as i32 - (rows / 2) as i32)).collect();
         let hues = std::mem::take(&mut self.hues);
         self.hues = (0..cols).map(|i| hues.get(i).copied().unwrap_or((i % RAINBOW_LEN) as u8)).collect();
     }
@@ -260,6 +264,9 @@ impl Matrix {
     }
 
     fn entry_row(&mut self) -> i32 {
+        if self.rained < MATRIX_TOP_ONLY_SECS {
+            return 0;
+        }
         let above = self.rows / 2;
         self.rng.below((self.rows + above).max(1)) as i32 - above as i32
     }
@@ -277,8 +284,9 @@ impl Matrix {
         self.hues[i] = h;
     }
 
-    fn advance(&mut self, dt: f32) -> bool {
-        self.acc += dt * MATRIX_STEPS_PER_SEC;
+    fn advance(&mut self, dt: f32, speed: f32) -> bool {
+        self.rained += dt;
+        self.acc += dt * speed * MATRIX_STEPS_PER_SEC;
         let mut n = 0;
         while self.acc >= 1.0 && n < 8 {
             self.step();
@@ -407,8 +415,29 @@ mod tests {
     }
 
     #[test]
+    fn rain_enters_from_the_top_for_seven_and_a_half_seconds_then_anywhere() {
+        let mut m = Matrix::new(7);
+        m.resize(100, 20);
+        let starts = |m: &mut Matrix, frames: usize| {
+            let mut rows = std::collections::HashSet::new();
+            for _ in 0..frames {
+                let before = m.drops.clone();
+                m.advance(1.0 / 24.0, 1.0);
+                rows.extend(m.drops.iter().zip(&before).filter(|(now, was)| now < was).map(|(now, _)| *now));
+            }
+            rows
+        };
+        let early = starts(&mut m, 60);
+        assert_eq!(early, [0].into(), "the first streams enter at the top");
+        m.resize(120, 40);
+        assert_eq!(starts(&mut m, 118), [0].into(), "a resize doesn't start streams further down");
+        assert!(starts(&mut m, 240).iter().any(|&row| row > 0), "then they start anywhere");
+    }
+
+    #[test]
     fn streams_start_at_random_heights() {
         let mut m = Matrix::new(7);
+        m.rained = MATRIX_TOP_ONLY_SECS;
         m.resize(40, 30);
         let mut starts = std::collections::HashSet::new();
         for _ in 0..2000 {

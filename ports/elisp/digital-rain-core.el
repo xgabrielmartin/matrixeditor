@@ -133,7 +133,7 @@
   (drops (make-vector 0 0)) (hues (make-vector 0 0))
   ;; Cells: age -1 is empty.
   (ch (make-vector 0 32)) (age (make-vector 0 -1)) (hue (make-vector 0 0))
-  (acc 0.0))
+  (acc 0.0) (rained 0.0))
 
 (defun digital-rain-core-new (seed)
   "A new rain from SEED (0 x 0 until resized)."
@@ -163,9 +163,10 @@
     ;; Columns in order, so the random stream is used the same everywhere.
     (dotimes (x cols)
       (if (< x ocols)
-          (progn (aset drops x (aref (digital-rain-core-drops r) x))
+          (progn (let ((d (aref (digital-rain-core-drops r) x)))
+                   (aset drops x (if (< d orows) d rows)))
                  (aset hues x (aref (digital-rain-core-hues r) x)))
-        (aset drops x (- (digital-rain-core--below r 100)))
+        (aset drops x rows)
         (aset hues x (% x 36))))
     (setf (digital-rain-core-ch r) ch (digital-rain-core-age r) age (digital-rain-core-hue r) hue
           (digital-rain-core-drops r) drops (digital-rain-core-hues r) hues
@@ -182,6 +183,13 @@
       (setq h (% (1+ h) 36)))
     (aset hues x h)))
 
+(defun digital-rain-core--entry-row (r)
+  "Where a new stream starts: the top at first, later anywhere."
+  (if (< (digital-rain-core-rained r) 7.5)
+      0
+    (let* ((rows (digital-rain-core-rows r)) (above (/ rows 2)))
+      (- (digital-rain-core--below r (+ rows above)) above))))
+
 (defun digital-rain-core--step (r)
   (let* ((age (digital-rain-core-age r)) (cols (digital-rain-core-cols r))
          (rows (digital-rain-core-rows r)) (drops (digital-rain-core-drops r))
@@ -193,7 +201,7 @@
           (setq a (1+ a))
           (aset age i (if (>= a gone) -1 a)))))
     ;; 2. Every drop lands a glyph and moves down; one past the bottom may
-    ;; start again on row 0, the first line of text.
+    ;; start again.
     (dotimes (x cols)
       (let ((d (aref drops x)))
         (when (and (>= d 0) (< d rows))
@@ -203,12 +211,13 @@
             (aset age i 0)
             (aset (digital-rain-core-hue r) i (aref (digital-rain-core-hues r) x))))
         (if (and (>= d rows) (> (digital-rain-core--rand r) 0.975))
-            (progn (aset drops x 0) (digital-rain-core--next-hue r x))
+            (progn (aset drops x (digital-rain-core--entry-row r)) (digital-rain-core--next-hue r x))
           (aset drops x (1+ d)))))))
 
 (defun digital-rain-core-advance (r dt speed-level)
   "Advance R by DT wall seconds at SPEED-LEVEL 1..10. Non-nil if it moved."
   (let ((n 0))
+    (cl-incf (digital-rain-core-rained r) (min (float dt) 0.25))
     (setf (digital-rain-core-acc r)
           (+ (digital-rain-core-acc r)
              (* (min (float dt) 0.25)

@@ -190,7 +190,7 @@ type Rain struct {
 	drops         []int
 	cells         []glyph
 	hues          []int
-	acc           float64
+	acc, rained   float64
 }
 
 // NewRain makes a rain (0 x 0 until resized).
@@ -205,7 +205,7 @@ func (r *Rain) rand() float64 {
 
 func (r *Rain) below(k int) int { return int(math.Floor(r.rand() * float64(k))) }
 
-// Resize keeps what overlaps; new columns get a drop somewhere above.
+// Resize keeps what overlaps; new columns wait for their first stream.
 func (r *Rain) Resize(cols, rows int) {
 	cells := make([]glyph, cols*rows)
 	for i := range cells {
@@ -223,7 +223,10 @@ func (r *Rain) Resize(cols, rows int) {
 		if x < r.cols {
 			drops[x], hues[x] = r.drops[x], r.hues[x]
 		} else {
-			drops[x], hues[x] = -r.below(100), x%36
+			drops[x], hues[x] = rows, x%36
+		}
+		if x < r.cols && drops[x] >= r.rows {
+			drops[x] = rows
 		}
 	}
 	r.cells, r.drops, r.hues, r.cols, r.rows = cells, drops, hues, cols, rows
@@ -249,6 +252,15 @@ func (r *Rain) nextHue(x int) {
 	r.hues[x] = h
 }
 
+// entryRow is where a new stream starts: the top at first, later anywhere.
+func (r *Rain) entryRow() int {
+	if r.rained < 7.5 {
+		return 0
+	}
+	above := r.rows / 2
+	return r.below(r.rows+above) - above
+}
+
 func (r *Rain) step() {
 	// 1. Everything fades; glyphs past 2% are gone.
 	for i := range r.cells {
@@ -260,14 +272,14 @@ func (r *Rain) step() {
 		}
 	}
 	// 2. Every drop lands a glyph and moves down; one past the bottom may
-	// start again on row 0, the first line of text.
+	// start again.
 	for x := 0; x < r.cols; x++ {
 		d := r.drops[x]
 		if d >= 0 && d < r.rows {
 			r.cells[d*r.cols+x] = glyph{pick[r.below(slots)], 0, r.hues[x]}
 		}
 		if d >= r.rows && r.rand() > 0.975 {
-			r.drops[x] = 0
+			r.drops[x] = r.entryRow()
 			r.nextHue(x)
 		} else {
 			r.drops[x] = d + 1
@@ -277,6 +289,7 @@ func (r *Rain) step() {
 
 // Advance moves the rain on by dt wall seconds. True when it moved.
 func (r *Rain) Advance(dt float64, speedLevel int) bool {
+	r.rained += math.Min(dt, 0.25)
 	d := math.Min(dt, 0.25) * speedRain[levelIndex(speedLevel)]
 	r.acc += float64(d * 24)
 	n := 0

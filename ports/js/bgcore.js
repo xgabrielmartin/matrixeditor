@@ -138,14 +138,14 @@
       this.drops = []; this.hues = [];
       // Cells in flat arrays; age -1 is empty.
       this.ch = []; this.age = []; this.hue = [];
-      this.acc = 0;
+      this.acc = 0; this.rained = 0;
     }
 
     // The random stream: hash01(seed, n, 7) for n = 0, 1, 2, ...
     rand() { return hash01(this.seed, this.counter++, 7); }
     below(k) { return floor(this.rand() * k); }
 
-    /** Keeps what overlaps; new columns get a drop somewhere above the screen. */
+    /** Keeps what overlaps; new columns wait for their first stream. */
     resize(cols, rows) {
       cols = max(floor(cols), 0); rows = max(floor(rows), 0);
       const ch = new Array(cols * rows).fill(32), age = new Array(cols * rows).fill(-1);
@@ -159,8 +159,8 @@
       // Columns in order, so the random stream is used the same everywhere.
       const drops = [], hues = [];
       for (let x = 0; x < cols; x++) {
-        if (x < this.cols) { drops[x] = this.drops[x]; hues[x] = this.hues[x]; }
-        else { drops[x] = -this.below(100); hues[x] = x % 36; }
+        if (x < this.cols) { drops[x] = this.drops[x] < this.rows ? this.drops[x] : rows; hues[x] = this.hues[x]; }
+        else { drops[x] = rows; hues[x] = x % 36; }
       }
       this.ch = ch; this.age = age; this.hue = hue;
       this.drops = drops; this.hues = hues;
@@ -176,6 +176,13 @@
       this.hues[x] = h;
     }
 
+    // Where a new stream starts: the top at first, later anywhere.
+    entryRow() {
+      if (this.rained < 7.5) return 0;
+      const above = floor(this.rows / 2);
+      return this.below(this.rows + above) - above;
+    }
+
     step() {
       const age = this.age, cols = this.cols, rows = this.rows;
       // 1. Everything fades; glyphs past 2% are gone.
@@ -184,7 +191,7 @@
         if (a >= 0) { a++; age[i] = a >= GONE ? -1 : a; }
       }
       // 2. Every drop lands a glyph and moves down; one past the bottom may
-      // start again on row 0, the first line of text.
+      // start again.
       for (let x = 0; x < cols; x++) {
         const d = this.drops[x];
         if (d >= 0 && d < rows) {
@@ -192,7 +199,7 @@
           this.ch[i] = PICK[this.below(SLOTS)]; age[i] = 0; this.hue[i] = this.hues[x];
         }
         if (d >= rows && this.rand() > 0.975) {
-          this.drops[x] = 0;
+          this.drops[x] = this.entryRow();
           this.nextHue(x);
         } else this.drops[x] = d + 1;
       }
@@ -200,6 +207,7 @@
 
     /** dt: wall seconds since the last call. Returns true when the rain moved. */
     advance(dt, speedLevel) {
+      this.rained += min(dt, 0.25);
       this.acc += min(dt, 0.25) * SPEED_RAIN[levelIndex(speedLevel)] * 24;
       let n = 0;
       while (this.acc >= 1 && n < 8) { this.step(); this.acc -= 1; n++; }

@@ -166,7 +166,7 @@ function Rain.new(seed)
     drops = {}, hues = {},
     -- Cells in flat arrays; age -1 is empty.
     ch = {}, age = {}, hue = {},
-    acc = 0,
+    acc = 0, rained = 0,
   }, Rain)
 end
 
@@ -179,7 +179,7 @@ end
 
 function Rain:below(k) return floor(self:rand() * k) end
 
---- Keeps what overlaps; new columns get a drop somewhere above the screen.
+--- Keeps what overlaps; new columns wait for their first stream.
 function Rain:resize(cols, rows)
   cols, rows = max(floor(cols), 0), max(floor(rows), 0)
   local ch, age, hue = {}, {}, {}
@@ -194,9 +194,10 @@ function Rain:resize(cols, rows)
   local drops, hues = {}, {}
   for x = 0, cols - 1 do
     if x < self.cols then
-      drops[x + 1], hues[x + 1] = self.drops[x + 1], self.hues[x + 1]
+      local d = self.drops[x + 1]
+      drops[x + 1], hues[x + 1] = d < self.rows and d or rows, self.hues[x + 1]
     else
-      drops[x + 1], hues[x + 1] = -self:below(100), x % 36
+      drops[x + 1], hues[x + 1] = rows, x % 36
     end
   end
   self.ch, self.age, self.hue = ch, age, hue
@@ -213,6 +214,13 @@ function Rain:next_hue(x)
   self.hues[x] = h
 end
 
+-- Where a new stream starts: the top at first, later anywhere.
+function Rain:entry_row()
+  if self.rained < 7.5 then return 0 end
+  local above = floor(self.rows / 2)
+  return self:below(self.rows + above) - above
+end
+
 function Rain:step()
   local age, cols, rows = self.age, self.cols, self.rows
   -- 1. Everything fades; glyphs past 2% are gone.
@@ -224,7 +232,7 @@ function Rain:step()
     end
   end
   -- 2. Every drop lands a glyph and moves down; one past the bottom may
-  -- start again on row 0, the first line of text.
+  -- start again.
   for x = 1, cols do
     local d = self.drops[x]
     if d >= 0 and d < rows then
@@ -232,7 +240,7 @@ function Rain:step()
       self.ch[i], age[i], self.hue[i] = PICK[self:below(SLOTS) + 1], 0, self.hues[x]
     end
     if d >= rows and self:rand() > 0.975 then
-      self.drops[x] = 0
+      self.drops[x] = self:entry_row()
       self:next_hue(x)
     else
       self.drops[x] = d + 1
@@ -242,6 +250,7 @@ end
 
 --- dt: wall seconds since the last call. Returns true when the rain moved.
 function Rain:advance(dt, speed_level)
+  self.rained = self.rained + min(dt, 0.25)
   self.acc = self.acc + min(dt, 0.25) * SPEED_RAIN[level_index(speed_level)] * 24
   local n = 0
   while self.acc >= 1 and n < 8 do

@@ -71,6 +71,7 @@ static const double SPEED_RAIN[BG_LEVELS] = {0.10, 0.15, 0.225, 0.30, 0.40, 0.55
 #define RAIN_SLOTS 3000
 #define RAIN_STEPS_PER_SEC 24.0
 #define RAIN_RESET 0.975
+#define RAIN_TOP_ONLY_SECS 7.5
 #define RAIN_HEAD_LIFT 0.5
 #define RAIN_GONE 77 /* 0.95^77 < 2%: the glyph has faded away */
 #define RAINBOW_LEN 36
@@ -122,7 +123,7 @@ struct bg_rain {
     int *drops;
     rain_cell *cells;
     uint8_t *hues;
-    double acc;
+    double acc, rained;
     uint64_t seed, counter;
 };
 
@@ -179,7 +180,7 @@ int bg_rain_resize(bg_rain *r, int cols, int rows) {
             cells[y * cols + x] = r->cells[y * r->cols + x];
     /* Columns in order, so the random stream is used the same everywhere. */
     for (x = 0; x < cols; x++) {
-        drops[x] = x < r->cols ? r->drops[x] : -rain_below(r, 100);
+        drops[x] = x < r->cols && r->drops[x] < r->rows ? r->drops[x] : rows;
         hues[x] = x < r->cols ? r->hues[x] : (uint8_t)(x % RAINBOW_LEN);
     }
     free(r->drops);
@@ -204,6 +205,14 @@ static void rain_next_hue(bg_rain *r, int x) {
     r->hues[x] = (uint8_t)h;
 }
 
+/* Where a new stream starts: the top at first, later anywhere. */
+static int rain_entry_row(bg_rain *r) {
+    int above = r->rows / 2;
+    if (r->rained < RAIN_TOP_ONLY_SECS)
+        return 0;
+    return rain_below(r, r->rows + above) - above;
+}
+
 static void rain_step(bg_rain *r) {
     size_t i, n = (size_t)r->cols * (size_t)r->rows;
     int x;
@@ -213,7 +222,7 @@ static void rain_step(bg_rain *r) {
             r->cells[i].age = -1;
     }
     /* 2. Every drop lands a glyph and moves down; one past the bottom may
-     * start again on row 0, the first line of text. */
+     * start again. */
     for (x = 0; x < r->cols; x++) {
         int d = r->drops[x];
         if (d >= 0 && d < r->rows) {
@@ -223,7 +232,7 @@ static void rain_step(bg_rain *r) {
             c->hue = r->hues[x];
         }
         if (d >= r->rows && rain_rand(r) > RAIN_RESET) {
-            r->drops[x] = 0;
+            r->drops[x] = rain_entry_row(r);
             rain_next_hue(r, x);
         } else {
             r->drops[x] = d + 1;
@@ -233,7 +242,9 @@ static void rain_step(bg_rain *r) {
 
 int bg_rain_advance(bg_rain *r, double dt, int speed_level) {
     int n = 0;
-    double d = (dt < 0.25 ? dt : 0.25) * SPEED_RAIN[clamp_level(speed_level) - 1];
+    double secs = dt < 0.25 ? dt : 0.25;
+    double d = secs * SPEED_RAIN[clamp_level(speed_level) - 1];
+    r->rained += secs;
     r->acc += d * RAIN_STEPS_PER_SEC;
     while (r->acc >= 1.0 && n < 8) {
         rain_step(r);
